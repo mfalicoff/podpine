@@ -134,9 +134,6 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     if (current?.id == episode.id && !_needsLoad) return toggle();
 
     await _settingsReady;
-    final restoredPosition = _needsLoad && current?.id == episode.id
-        ? position
-        : null;
     _needsLoad = false;
     await _persist();
     final storedEpisode = await database.episodeById(episode.id);
@@ -149,14 +146,14 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     current = episode;
     _mediaDuration = null;
     unawaited(_hydrateChapters(episode));
-    // The stored row is fresher than a copy a screen may still hold.
-    final resumePosition =
-        restoredPosition ??
-        Duration(
-          seconds: storedEpisode == null || storedEpisode.completed
-              ? episode.positionSeconds
-              : storedEpisode.positionSeconds,
-        );
+    // The stored row is fresher than a copy a screen or this controller may
+    // still hold: a sync may have brought progress from another device, and
+    // a seek made while the episode was restored is written there too.
+    final resumePosition = Duration(
+      seconds: storedEpisode == null || storedEpisode.completed
+          ? episode.positionSeconds
+          : storedEpisode.positionSeconds,
+    );
     position = resumePosition;
     _pendingResume = resumePosition > const Duration(seconds: 10)
         ? resumePosition
@@ -257,9 +254,32 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
       error = null;
       errorCanRetry = false;
       isPlaying = true;
+      notifyListeners();
+      await _seekToStoredProgress(current!);
       unawaited(_playGuarded());
     }
     notifyListeners();
+  }
+
+  /// Before resuming a paused episode, moves to its stored position if a
+  /// sync changed it while paused (progress made on another device).
+  Future<void> _seekToStoredProgress(EpisodeRecord episode) async {
+    final EpisodeRecord? stored;
+    try {
+      stored = await database.episodeById(episode.id);
+    } catch (_) {
+      return;
+    }
+    if (stored == null || stored.completed || current?.id != episode.id) return;
+    final target = Duration(seconds: stored.positionSeconds);
+    if ((target - position).abs() <= _resumeTolerance) return;
+    _playbackTrace(
+      'resumeFromStore id=${episode.id} memory=${position.inSeconds}s '
+      'stored=${target.inSeconds}s',
+    );
+    position = target;
+    _lastPersistedSecond = target.inSeconds;
+    await _handler.seek(target);
   }
 
   Future<void> _playGuarded() async {
@@ -403,10 +423,23 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  /// Whether [state] describes the current episode. When the player moves to
+  /// another queue item, its new index and position (about zero) arrive
+  /// before the new media item; crediting them to the episode still marked
+  /// current would save that episode at the next one's position.
+  bool _describesCurrent(PlaybackState state) {
+    final index = state.queueIndex;
+    final active = current;
+    if (index == null || active == null || _selectingEpisode) return true;
+    if (index < 0 || index >= _playbackQueueIds.length) return true;
+    return _playbackQueueIds[index] == active.id;
+  }
+
   void _onPlaybackState(PlaybackState state) {
     final wasPlaying = isPlaying;
     _playbackState = state;
     if (_demoPlayback || _needsLoad) return;
+    if (!_describesCurrent(state)) return;
     isPlaying =
         state.playing &&
         state.processingState != AudioProcessingState.completed;
@@ -446,6 +479,8 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     if (episode == null || episode.id == current?.id) return;
 
     final previousEpisode = current;
+    // Position only follows states that describe the current episode, so
+    // this is where the previous episode really was.
     final previousPosition = position;
     current = episode;
     _mediaDuration = item.duration;
@@ -455,10 +490,37 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     _lastPersistedSecond = -1;
     _selectEffectiveSettings(episode.podcastId);
     unawaited(_applyEffectiveSettings());
-    if (previousEpisode != null) {
+    if (previousEpisode != null &&
+        !_completedEpisodeIds.contains(previousEpisode.id)) {
       unawaited(_recordPosition(previousEpisode, previousPosition));
     }
+    unawaited(_resumeAdvanced(episode));
     notifyListeners();
+  }
+
+  /// Auto-advance, skips and headset next/previous start the new item at
+  /// 0:00; move it to where the listener left it, guarded like a fresh start
+  /// so 0:00 is never saved over that position.
+  Future<void> _resumeAdvanced(EpisodeRecord episode) async {
+    final EpisodeRecord? stored;
+    try {
+      stored = await database.episodeById(episode.id);
+    } catch (_) {
+      return;
+    }
+    if (stored == null || stored.completed || current?.id != episode.id) return;
+    final target = Duration(seconds: stored.positionSeconds);
+    if (target <= const Duration(seconds: 10)) return;
+    _playbackTrace(
+      'resumeAdvanced id=${episode.id} target=${target.inSeconds}s '
+      'at=${position.inSeconds}s',
+    );
+    _pendingResume = target;
+    _resumeAttempts = 0;
+    position = target;
+    _lastPersistedSecond = target.inSeconds;
+    notifyListeners();
+    await _handler.seek(target);
   }
 
   Future<void> syncQueue(List<EpisodeRecord> storedQueue) async {
@@ -747,7 +809,9 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
         }
       }
       notifyListeners();
-    } else if (!_demoPlayback && isPlaying) {
+    } else if (!_demoPlayback &&
+        isPlaying &&
+        _describesCurrent(_playbackState)) {
       position = _playbackState.position;
       _checkResume();
       notifyListeners();

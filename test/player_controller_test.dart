@@ -213,15 +213,122 @@ void main() {
       ),
     );
     handler.mediaItem.add(handler.receivedQueue[1]);
-    await Future<void>.delayed(Duration.zero);
+    await pumpEventQueue();
 
     expect(controller.current?.id, 2);
-    expect(
-      (controller.position - const Duration(seconds: 5)).abs(),
-      lessThan(const Duration(milliseconds: 50)),
-    );
+    // The advanced-to episode resumes where it was left (12 s), not 0:05.
+    expect(handler.seeks.last, const Duration(seconds: 12));
     expect(controller.isPlaying, isTrue);
   });
+
+  test(
+    'auto-advance resumes the next episode and keeps both positions',
+    () async {
+      final database = AppDatabase(NativeDatabase.memory());
+      final handler = _RecordingAudioHandler();
+      final first = _episode(
+        1,
+        title: 'First',
+      ).copyWith(durationSeconds: 3600, positionSeconds: 0);
+      final second = _episode(
+        2,
+        title: 'Second',
+      ).copyWith(durationSeconds: 3600, positionSeconds: 1200);
+      await database.into(database.podcastRows).insert(_podcast);
+      await database.into(database.episodeRows).insert(first);
+      await database.into(database.episodeRows).insert(second);
+      await database.addToQueue(first.id);
+      await database.addToQueue(second.id);
+      final saved = <String>[];
+      final controller = PlayerController(
+        database,
+        handler,
+        (episode, position) async =>
+            saved.add('${episode.id}:${position.inSeconds}'),
+        (_, _) async {},
+      );
+      addTearDown(() {
+        controller.dispose();
+        return database.close();
+      });
+      await controller.playEpisode(first);
+      handler.playbackState.add(
+        handler.playbackState.value.copyWith(
+          queueIndex: 0,
+          updatePosition: const Duration(minutes: 40),
+          processingState: AudioProcessingState.ready,
+          playing: true,
+          speed: 0,
+        ),
+      );
+      await pumpEventQueue();
+      saved.clear();
+
+      // The player skips (an error, or headset "next"): the new index and a
+      // zero position arrive before the new media item.
+      handler.playbackState.add(
+        handler.playbackState.value.copyWith(
+          queueIndex: 1,
+          updatePosition: Duration.zero,
+        ),
+      );
+      await pumpEventQueue();
+      controller.tickForTest();
+      await pumpEventQueue();
+      handler.mediaItem.add(handler.receivedQueue[1]);
+      await pumpEventQueue();
+
+      // The first episode is saved where it was, never at the next one's 0:00.
+      expect(saved, isNotEmpty);
+      expect(saved, everyElement('1:2400'));
+      expect(handler.seeks.last, const Duration(seconds: 1200));
+      expect(controller.position, const Duration(seconds: 1200));
+
+      // Until the seek lands, 0:15 into the new item is never saved.
+      handler.playbackState.add(
+        handler.playbackState.value.copyWith(
+          updatePosition: const Duration(seconds: 15),
+        ),
+      );
+      await pumpEventQueue();
+      await controller.flushPosition();
+      expect(saved.where((entry) => entry.startsWith('2:')), isEmpty);
+    },
+  );
+
+  test(
+    'resuming a paused episode picks up progress synced meanwhile',
+    () async {
+      final database = AppDatabase(NativeDatabase.memory());
+      final handler = _RecordingAudioHandler();
+      final episode = _episode(
+        1,
+        title: 'Shared',
+      ).copyWith(durationSeconds: 3600, positionSeconds: 600);
+      await database.into(database.podcastRows).insert(_podcast);
+      await database.into(database.episodeRows).insert(episode);
+      final controller = PlayerController(
+        database,
+        handler,
+        (_, _) async {},
+        (_, _) async {},
+      );
+      addTearDown(() {
+        controller.dispose();
+        return database.close();
+      });
+      await controller.playEpisode(episode);
+      await controller.toggle(); // pause at 10:00
+      expect(controller.isPlaying, isFalse);
+
+      // Another device listened on to 30:00; a sync wrote it here.
+      await database.setPosition(1, const Duration(minutes: 30));
+      await controller.toggle();
+
+      expect(handler.seeks.last, const Duration(minutes: 30));
+      expect(controller.position, const Duration(minutes: 30));
+    },
+  );
 
   test('queue setup cannot reset an episode resume position', () async {
     final database = AppDatabase(NativeDatabase.memory());

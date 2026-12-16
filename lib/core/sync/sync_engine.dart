@@ -63,6 +63,7 @@ class SyncEngine {
       );
       throw const SyncDeferredException();
     }
+    final refreshStartedAt = DateTime.now().toUtc();
     final results = await Future.wait([
       backend.getSubscriptions(userId),
       backend.getEpisodes(userId),
@@ -146,6 +147,7 @@ class SyncEngine {
               localMediaIdentity: local.playbackMediaIdentity,
               remote: episode,
               observedAt: now,
+              refreshStartedAt: refreshStartedAt,
             );
       return EpisodeRowsCompanion.insert(
         id: Value(episode.id),

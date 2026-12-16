@@ -178,6 +178,133 @@ void main() {
     expect(replaced.completed, isFalse);
     expect(replaced.positionSeconds, 10);
   });
+
+  group('after the outbox is empty, the server copy wins', () {
+    final refreshStartedAt = DateTime.utc(2026, 12, 16, 12);
+    PlaybackSnapshotDecision merge({
+      required int localPosition,
+      required bool localCompleted,
+      required DateTime localUpdatedAt,
+      PlaybackEventKind intent = PlaybackEventKind.progress,
+      required RemoteEpisode remote,
+    }) => mergePlaybackSnapshot(
+      localPositionSeconds: localPosition,
+      localDurationSeconds: 3600,
+      localCompleted: localCompleted,
+      localUpdatedAt: localUpdatedAt,
+      localDeviceId: 'device-a',
+      localIntent: intent,
+      localMediaIdentity: remote.audioUrl,
+      remote: remote,
+      observedAt: refreshStartedAt.add(const Duration(seconds: 2)),
+      refreshStartedAt: refreshStartedAt,
+    );
+    final earlier = DateTime.utc(2026, 12, 15);
+
+    test('unplayed on the web undoes played here', () {
+      final decision = merge(
+        localPosition: 0,
+        localCompleted: true,
+        localUpdatedAt: earlier,
+        remote: _remoteEpisode(position: 0, duration: 3600),
+      );
+      expect(decision.completed, isFalse);
+    });
+
+    test('a restart on another device replaces a further local position', () {
+      final decision = merge(
+        localPosition: 1800,
+        localCompleted: false,
+        localUpdatedAt: earlier,
+        remote: _remoteEpisode(position: 30, duration: 3600),
+      );
+      expect(decision.positionSeconds, 30);
+    });
+
+    test('a change made while the refresh ran is kept', () {
+      final decision = merge(
+        localPosition: 1815,
+        localCompleted: false,
+        localUpdatedAt: refreshStartedAt.add(const Duration(seconds: 1)),
+        remote: _remoteEpisode(position: 1800, duration: 3600),
+      );
+      expect(decision.positionSeconds, 1815);
+    });
+
+    test('a local rewind the server ignored is kept', () {
+      final decision = merge(
+        localPosition: 300,
+        localCompleted: false,
+        localUpdatedAt: earlier,
+        intent: PlaybackEventKind.seek,
+        remote: _remoteEpisode(position: 1800, duration: 3600),
+      );
+      expect(decision.positionSeconds, 300);
+    });
+  });
+
+  test(
+    'a direct send supersedes older queued changes for the episode',
+    () async {
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      for (final (id, type, episode) in [
+        ('a', 'completed', 1),
+        ('b', 'position', 1),
+        ('c', 'position', 2),
+        ('d', 'queue_add', 1),
+      ]) {
+        await database
+            .into(database.syncMutations)
+            .insert(
+              SyncMutationsCompanion.insert(
+                id: id,
+                type: type,
+                episodeId: Value(episode),
+                createdAt: DateTime.utc(2026, 12, 1),
+              ),
+            );
+      }
+
+      await database.supersedeMutations(1, const {'completed', 'position'});
+
+      final left = await database.pendingMutations();
+      expect(left.map((mutation) => mutation.id), unorderedEquals(['c', 'd']));
+    },
+  );
+
+  test('undoing played restores the listening position', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    await database
+        .into(database.podcastRows)
+        .insert(PodcastRowsCompanion.insert(id: const Value(7), title: 'Cast'));
+    await database
+        .into(database.episodeRows)
+        .insert(
+          EpisodeRowsCompanion.insert(
+            id: const Value(1),
+            podcastId: 7,
+            podcastTitle: 'Cast',
+            title: 'Half done',
+            publishedAt: DateTime.utc(2026, 12, 1),
+            positionSeconds: const Value(1500),
+            updatedAt: DateTime.utc(2026, 12, 1),
+          ),
+        );
+
+    await database.setCompleted(1, true);
+    expect((await database.episodeById(1))!.positionSeconds, 0);
+    await database.setCompleted(
+      1,
+      false,
+      restorePosition: const Duration(seconds: 1500),
+    );
+
+    final restored = (await database.episodeById(1))!;
+    expect(restored.completed, isFalse);
+    expect(restored.positionSeconds, 1500);
+  });
 }
 
 PlaybackSyncEvent _event(

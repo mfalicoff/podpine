@@ -396,10 +396,18 @@ class AppController extends ChangeNotifier {
       playbackUpdatedAt: occurredAt,
       deviceId: deviceId,
       mediaIdentity: event.mediaIdentity,
+      // Undoing "played" (or marking unplayed) keeps where the listener was.
+      restorePosition: !completed && episode.positionSeconds > 0
+          ? Duration(seconds: episode.positionSeconds)
+          : null,
     );
     if (backend != null && userId != null && episode.id > 0) {
       try {
         await _sendPlaybackEvent(event);
+        await database.supersedeMutations(episode.id, const {
+          'completed',
+          'position',
+        });
       } catch (_) {
         await _enqueueMutation('completed', episode.id, {
           ...event.toPayload(),
@@ -449,6 +457,7 @@ class AppController extends ChangeNotifier {
       try {
         await _sendPlaybackEvent(event);
         await database.acknowledgePlaybackEvent(event);
+        await database.supersedeMutations(episode.id, const {'position'});
       } catch (_) {
         await _enqueueMutation('position', episode.id, event.toPayload());
       }

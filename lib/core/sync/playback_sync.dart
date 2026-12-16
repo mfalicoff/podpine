@@ -149,6 +149,7 @@ PlaybackSnapshotDecision mergePlaybackSnapshot({
   required String localMediaIdentity,
   required RemoteEpisode remote,
   required DateTime observedAt,
+  DateTime? refreshStartedAt,
 }) {
   final remoteMediaIdentity = remote.audioUrl.trim();
   final remoteWinsForMedia =
@@ -164,19 +165,34 @@ PlaybackSnapshotDecision mergePlaybackSnapshot({
     return _remoteSnapshot(remote, observedAt);
   }
 
-  final keepLocalCompletion = localCompleted && !remote.completed;
+  // A refresh runs only once the outbox is empty, so every earlier local
+  // change has reached the server and the server's copy is the truth. Pinepods
+  // sends no playback timestamps, so "local is further along" or "local says
+  // played" would otherwise win for ever and undo changes made elsewhere.
+  // Local state still wins for changes made while this refresh was in
+  // flight, and for a rewind the server's untimed endpoint may have ignored.
+  final changedDuringRefresh =
+      refreshStartedAt != null &&
+      localUpdatedAt != null &&
+      localUpdatedAt.isAfter(refreshStartedAt);
   final keepLocalSeek =
       localIntent == PlaybackEventKind.seek &&
-      localPositionSeconds != remote.positionSeconds &&
+      localPositionSeconds < remote.positionSeconds &&
+      !remote.completed &&
       localUpdatedAt != null &&
       (remoteUpdatedAt == null || !remoteUpdatedAt.isAfter(localUpdatedAt));
-  final keepLocalProgress = localPositionSeconds > remote.positionSeconds;
-  if (keepLocalCompletion || keepLocalSeek || keepLocalProgress) {
+  final legacyWithoutRefreshTime =
+      refreshStartedAt == null &&
+      ((localCompleted && !remote.completed) ||
+          localPositionSeconds > remote.positionSeconds);
+  if (changedDuringRefresh || keepLocalSeek || legacyWithoutRefreshTime) {
     return PlaybackSnapshotDecision(
       positionSeconds: localCompleted
           ? 0
           : _boundedPosition(localPositionSeconds, remote.durationSeconds),
-      completed: localCompleted || remote.completed,
+      completed: changedDuringRefresh
+          ? localCompleted
+          : localCompleted || remote.completed,
       updatedAt: localUpdatedAt,
       deviceId: localDeviceId,
       intent: localIntent,

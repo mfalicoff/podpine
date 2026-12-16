@@ -964,6 +964,15 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
+  /// Drops queued [types] changes for [episodeId]: a newer change for the
+  /// same episode just reached the server directly, and replaying the older
+  /// queued one later would undo it.
+  Future<void> supersedeMutations(int episodeId, Set<String> types) =>
+      (delete(syncMutations)..where(
+            (row) => row.episodeId.equals(episodeId) & row.type.isIn(types),
+          ))
+          .go();
+
   Future<void> removeMutation(String id) =>
       (delete(syncMutations)..where((row) => row.id.equals(id))).go();
 
@@ -1202,10 +1211,16 @@ class AppDatabase extends _$AppDatabase {
     DateTime? playbackUpdatedAt,
     String? deviceId,
     String? mediaIdentity,
+    Duration? restorePosition,
   }) => (update(episodeRows)..where((e) => e.id.equals(episodeId))).write(
     EpisodeRowsCompanion(
       completed: Value(value),
-      positionSeconds: value ? const Value(0) : const Value.absent(),
+      // Marking played resets the position; undoing it puts it back.
+      positionSeconds: value
+          ? const Value(0)
+          : restorePosition == null
+          ? const Value.absent()
+          : Value(restorePosition.inSeconds),
       playbackUpdatedAt: playbackUpdatedAt == null
           ? const Value.absent()
           : Value(playbackUpdatedAt),
