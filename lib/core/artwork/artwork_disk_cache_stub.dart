@@ -6,5 +6,7 @@ class ArtworkDiskCache {
 
   Future<Uint8List?> read(String url) async => null;
 
+  Future<void> delete(String url) async {}
+
   Future<void> write(String url, Uint8List bytes) async {}
 }

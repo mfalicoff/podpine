@@ -43,6 +43,8 @@ void main() {
     await controller.moveToFrontOfQueue(3);
     await controller.moveToFrontOfQueue(3);
     await controller.moveToFrontOfQueue(99);
+    // The server is updated in the background, after the local order.
+    await pumpEventQueue();
 
     expect(await database.queueEpisodeIds(), [3, 1, 2]);
     expect(backend.serverOrder, [3, 1, 2]);

@@ -21,10 +21,15 @@ class ArtworkImage extends ImageProvider<ArtworkImage> {
   @visibleForTesting
   static ArtworkDiskCache cache = const ArtworkDiskCache();
 
+  /// URLs whose bytes came from, or are already written to, the disk.
+  static final Set<String> _onDisk = <String>{};
+
   static final Map<String, Future<Uint8List>> _inFlight =
       <String, Future<Uint8List>>{};
 
-  /// Original bytes for [url]: disk first, else one shared download.
+  /// Original bytes for [url]: disk first, else one shared download. Bytes
+  /// reach the disk only once they have decoded, so an error page served as
+  /// 200 never becomes a permanently broken cover.
   static Future<Uint8List> bytes(String url) =>
       _inFlight[url] ??= _fetch(url).whenComplete(() {
         // A block, not an arrow: remove() returns this very future, and
@@ -34,7 +39,10 @@ class ArtworkImage extends ImageProvider<ArtworkImage> {
 
   static Future<Uint8List> _fetch(String url) async {
     final cached = await cache.read(url);
-    if (cached != null) return cached;
+    if (cached != null) {
+      _onDisk.add(url);
+      return cached;
+    }
     final response = await client
         .get(Uri.parse(url))
         .timeout(const Duration(seconds: 30));
@@ -44,7 +52,6 @@ class ArtworkImage extends ImageProvider<ArtworkImage> {
         uri: Uri.parse(url),
       );
     }
-    unawaited(cache.write(url, response.bodyBytes));
     return response.bodyBytes;
   }
 
@@ -67,7 +74,16 @@ class ArtworkImage extends ImageProvider<ArtworkImage> {
     ImageDecoderCallback decode,
   ) async {
     final data = await bytes(key.url);
-    return decode(await ui.ImmutableBuffer.fromUint8List(data));
+    final ui.Codec codec;
+    try {
+      codec = await decode(await ui.ImmutableBuffer.fromUint8List(data));
+    } catch (_) {
+      // Not an image after all; drop a bad disk copy so it is fetched again.
+      if (_onDisk.remove(key.url)) unawaited(cache.delete(key.url));
+      rethrow;
+    }
+    if (_onDisk.add(key.url)) unawaited(cache.write(key.url, data));
+    return codec;
   }
 
   @override

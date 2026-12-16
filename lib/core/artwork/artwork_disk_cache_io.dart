@@ -36,6 +36,15 @@ class ArtworkDiskCache {
     }
   }
 
+  Future<void> delete(String url) async {
+    try {
+      final file = await _file(url);
+      if (file != null && await file.exists()) await file.delete();
+    } catch (_) {
+      // A stale file is fetched again next time anyway.
+    }
+  }
+
   Future<void> write(String url, Uint8List bytes) async {
     try {
       final file = await _file(url);

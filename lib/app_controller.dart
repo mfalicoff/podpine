@@ -623,11 +623,15 @@ class AppController extends ChangeNotifier {
     final desired = [episodeId, ...order.where((id) => id != episodeId)];
     await database.reorderQueue(desired);
     if (!desired.any((id) => id > 0)) return;
-    await _submitQueueOperation(
-      type: 'queue_reorder',
-      baseOrder: order,
-      desiredOrder: desired,
-      offlineMessage: 'Queue order saved offline.',
+    // Playback starts from the local order; the server catches up behind it
+    // rather than holding up the audio for a round trip (or a timeout).
+    unawaited(
+      _submitQueueOperation(
+        type: 'queue_reorder',
+        baseOrder: order,
+        desiredOrder: desired,
+        offlineMessage: 'Queue order saved offline.',
+      ),
     );
   }
 

@@ -65,13 +65,48 @@ void main() {
       ArtworkImage.bytes(url),
       ArtworkImage.bytes(url),
     ]);
-    await pumpEventQueue();
-    final later = await ArtworkImage.bytes(url);
 
+    // Two callers at once share one download.
     expect(requests, 1);
     expect(both.first, [1, 2, 3]);
-    expect(later, [1, 2, 3]);
-    expect(cache.files[url], [1, 2, 3]);
+    expect(both.last, [1, 2, 3]);
+    // Nothing reaches the disk until it has decoded as an image.
+    expect(cache.files, isEmpty);
+  });
+
+  testWidgets('only artwork that decodes is kept on disk', (tester) async {
+    final cache = _MemoryCache();
+    final png = await tester.runAsync(() async {
+      final image = await createTestImage(width: 4, height: 4);
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      return data!.buffer.asUint8List();
+    });
+    ArtworkImage.cache = cache;
+    ArtworkImage.client = MockClient(
+      (request) async => request.url.path.endsWith('good.png')
+          ? http.Response.bytes(png!, 200)
+          : http.Response('<html>Sign in to Wi-Fi</html>', 200),
+    );
+    addTearDown(() {
+      ArtworkImage.cache = const ArtworkDiskCache();
+      ArtworkImage.client = http.Client();
+    });
+
+    for (final name in ['good.png', 'portal.png']) {
+      await tester.pumpWidget(
+        Image(
+          image: ArtworkImage('https://example.test/$name'),
+          errorBuilder: (_, _, _) => const SizedBox(),
+        ),
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+    }
+
+    expect(cache.files.keys, ['https://example.test/good.png']);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   test('times and lengths show hours', () {
@@ -181,4 +216,7 @@ class _MemoryCache implements ArtworkDiskCache {
 
   @override
   Future<void> write(String url, Uint8List bytes) async => files[url] = bytes;
+
+  @override
+  Future<void> delete(String url) async => files.remove(url);
 }
