@@ -101,6 +101,7 @@ final playerControllerProvider = ChangeNotifierProvider<PlayerController>((
     recordSeek: (episode, position) => ref
         .read(appControllerProvider)
         .recordPosition(episode, position, userInitiatedSeek: true),
+    moveToFrontOfQueue: ref.read(appControllerProvider).moveToFrontOfQueue,
   );
   final app = ref.read(appControllerProvider);
   int? activeEpisodeId() => controller.current?.id;

@@ -29,6 +29,28 @@ void main() {
     expect(await database.pendingMutations(), isEmpty);
   });
 
+  test('starting a queued episode moves it to the top on the server', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    await _seed(database);
+    await database.addToQueue(3);
+    final backend = _QueueBackend([1, 2, 3]);
+    final controller =
+        AppController(database, const CredentialStore(FlutterSecureStorage()))
+          ..backend = backend
+          ..userId = 7;
+
+    await controller.moveToFrontOfQueue(3);
+    await controller.moveToFrontOfQueue(3);
+    await controller.moveToFrontOfQueue(99);
+
+    expect(await database.queueEpisodeIds(), [3, 1, 2]);
+    expect(backend.serverOrder, [3, 1, 2]);
+    expect(backend.calls.where((call) => call.startsWith('reorder')), [
+      'reorder:3,1,2',
+    ]);
+  });
+
   test('failed play next remains recoverable in the outbox', () async {
     final database = AppDatabase(NativeDatabase.memory());
     addTearDown(database.close);

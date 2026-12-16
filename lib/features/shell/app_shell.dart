@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -30,14 +31,11 @@ class AppShell extends ConsumerStatefulWidget {
 
 class _AppShellState extends ConsumerState<AppShell>
     with WidgetsBindingObserver {
-  int _index = 0;
+  final _index = ValueNotifier<int>(0);
 
-  static const _pages = [
-    UpNextScreen(),
-    InboxScreen(),
-    LibraryScreen(),
-    PlaylistsScreen(),
-  ];
+  /// Pages open in this navigator, above the bottom bar, so what is playing
+  /// stays in view everywhere except the full player.
+  final _navigatorKey = GlobalKey<NavigatorState>(debugLabel: 'shell');
 
   @override
   void initState() {
@@ -48,6 +46,7 @@ class _AppShellState extends ConsumerState<AppShell>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _index.dispose();
     super.dispose();
   }
 
@@ -65,9 +64,7 @@ class _AppShellState extends ConsumerState<AppShell>
 
   @override
   Widget build(BuildContext context) {
-    final app = ref.watch(appControllerProvider);
     ref.watch(downloadManagerProvider);
-    final tokens = PodpineTokens.of(context);
     const digits = [
       LogicalKeyboardKey.digit1,
       LogicalKeyboardKey.digit2,
@@ -77,57 +74,96 @@ class _AppShellState extends ConsumerState<AppShell>
     return Scaffold(
       body: CallbackShortcuts(
         bindings: {
-          for (var index = 0; index < _pages.length; index++)
+          for (var index = 0; index < _Sections._pages.length; index++)
             SingleActivator(digits[index], alt: true): () => _select(index),
           const SingleActivator(LogicalKeyboardKey.digit5, alt: true): () =>
-              openFind(context),
+              openFind(_navigatorKey.currentContext ?? context),
         },
         child: Focus(
           autofocus: true,
           child: FocusTraversalGroup(
             policy: OrderedTraversalPolicy(),
-            child: SafeArea(
-              bottom: false,
-              child: Column(
-                children: [
-                  _Column(
-                    alignment: Alignment.centerLeft,
-                    child: SectionTabs(
-                      selectedIndex: _index,
-                      onSelected: _select,
-                    ),
-                  ),
-                  if (app.busy)
-                    LinearProgressIndicator(minHeight: 2, color: tokens.signal)
-                  else
-                    const SizedBox(height: 2),
-                  if (app.error != null)
-                    _Column(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                        child: Text(
-                          app.error!,
-                          style: tokens.mono(color: tokens.danger),
-                        ),
-                      ),
-                    ),
-                  Expanded(
-                    child: _Column(
-                      child: IndexedStack(index: _index, children: _pages),
-                    ),
-                  ),
-                ],
+            child: NavigatorPopHandler<Object?>(
+              onPopWithResult: (_) => _navigatorKey.currentState?.maybePop(),
+              child: Navigator(
+                key: _navigatorKey,
+                onGenerateRoute: (_) => MaterialPageRoute<void>(
+                  builder: (_) => _Sections(index: _index, onSelected: _select),
+                ),
               ),
             ),
           ),
         ),
       ),
-      bottomNavigationBar: const BottomBar(),
+      bottomNavigationBar: BottomBar(navigatorKey: _navigatorKey),
     );
   }
 
+  /// Switching sections also closes any page opened over them.
   void _select(int value) {
-    if (_index != value) setState(() => _index = value);
+    _navigatorKey.currentState?.popUntil((route) => route.isFirst);
+    _index.value = value;
+  }
+}
+
+/// The section tabs and the selected section: the shell navigator's first
+/// page, so it watches its own state rather than the shell's.
+class _Sections extends ConsumerWidget {
+  const _Sections({required this.index, required this.onSelected});
+
+  final ValueListenable<int> index;
+  final ValueChanged<int> onSelected;
+
+  static const _pages = [
+    UpNextScreen(),
+    InboxScreen(),
+    LibraryScreen(),
+    PlaylistsScreen(),
+  ];
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final app = ref.watch(appControllerProvider);
+    final tokens = PodpineTokens.of(context);
+    return ValueListenableBuilder<int>(
+      valueListenable: index,
+      builder: (context, selected, _) => Material(
+        color: tokens.paper,
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              _Column(
+                alignment: Alignment.centerLeft,
+                child: SectionTabs(
+                  selectedIndex: selected,
+                  onSelected: onSelected,
+                ),
+              ),
+              if (app.busy)
+                LinearProgressIndicator(minHeight: 2, color: tokens.signal)
+              else
+                const SizedBox(height: 2),
+              if (app.error != null)
+                _Column(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                    child: Text(
+                      app.error!,
+                      style: tokens.mono(color: tokens.danger),
+                    ),
+                  ),
+                ),
+              Expanded(
+                child: _Column(
+                  child: IndexedStack(index: selected, children: _pages),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -240,7 +276,10 @@ class SectionTabs extends ConsumerWidget {
 
 /// The black bar: what is playing, then Find and the avatar for Settings.
 class BottomBar extends StatelessWidget {
-  const BottomBar({super.key});
+  const BottomBar({super.key, this.navigatorKey});
+
+  /// The shell's navigator: Find and Settings open above this bar.
+  final GlobalKey<NavigatorState>? navigatorKey;
 
   @override
   Widget build(BuildContext context) {
@@ -262,7 +301,8 @@ class BottomBar extends StatelessWidget {
                     Semantics(
                       sortKey: const OrdinalSortKey(3),
                       child: TextButton.icon(
-                        onPressed: () => openFind(context),
+                        onPressed: () =>
+                            openFind(navigatorKey?.currentContext ?? context),
                         style: TextButton.styleFrom(
                           foregroundColor: tokens.onPanel,
                         ),
@@ -283,11 +323,14 @@ class BottomBar extends StatelessWidget {
                       sortKey: const OrdinalSortKey(4),
                       child: IconButton(
                         tooltip: l10n.settings,
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const SettingsScreen(),
-                          ),
-                        ),
+                        onPressed: () =>
+                            Navigator.of(
+                              navigatorKey?.currentContext ?? context,
+                            ).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const SettingsScreen(),
+                              ),
+                            ),
                         icon: CircleAvatar(
                           radius: 15,
                           backgroundColor: tokens.panelRaised,

@@ -346,6 +346,63 @@ void main() {
     expect(handler.playCalls, 1);
   });
 
+  test('only playback at the end of the media counts as finished', () {
+    const hour = Duration(hours: 1);
+    expect(PodpineAudioHandler.reachedEnd(hour, hour), isTrue);
+    expect(
+      PodpineAudioHandler.reachedEnd(hour - const Duration(seconds: 20), hour),
+      isTrue,
+    );
+    expect(
+      PodpineAudioHandler.reachedEnd(const Duration(minutes: 3), hour),
+      isFalse,
+    );
+    expect(PodpineAudioHandler.reachedEnd(Duration.zero, null), isFalse);
+    expect(
+      PodpineAudioHandler.reachedEnd(Duration.zero, Duration.zero),
+      isFalse,
+    );
+  });
+
+  test('starting a queued episode moves it to the top', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    final handler = _RecordingAudioHandler();
+    await database.into(database.podcastRows).insert(_podcast);
+    for (final id in [1, 2, 3]) {
+      await database
+          .into(database.episodeRows)
+          .insert(_episode(id, title: '$id'));
+      await database.addToQueue(id);
+    }
+    final moved = <int>[];
+    final controller = PlayerController(
+      database,
+      handler,
+      (_, _) async {},
+      (_, _) async {},
+      moveToFrontOfQueue: (id) async {
+        moved.add(id);
+        final order = await database.queueEpisodeIds();
+        await database.reorderQueue([id, ...order.where((e) => e != id)]);
+      },
+    );
+    addTearDown(() {
+      controller.dispose();
+      return database.close();
+    });
+
+    await controller.playEpisode((await database.episodeById(3))!);
+
+    expect(moved, [3]);
+    expect(await database.queueEpisodeIds(), [3, 1, 2]);
+    expect(handler.receivedQueue.map((item) => episodeIdForMediaItem(item)), [
+      3,
+      1,
+      2,
+    ]);
+    expect(handler.selectedIndices.last, 0);
+  });
+
   test('queue reordering preserves the active episode and position', () async {
     final database = AppDatabase(NativeDatabase.memory());
     final handler = _RecordingAudioHandler();

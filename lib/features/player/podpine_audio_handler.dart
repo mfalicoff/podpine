@@ -70,7 +70,7 @@ class PodpineAudioHandler extends BaseAudioHandler with SeekHandler {
   PodpineAudioHandler() {
     _ready = _configureAudioSession();
     _eventSubscription = _player.playbackEventStream.listen(
-      _broadcastState,
+      _onPlaybackEvent,
       onError: (Object error, StackTrace stackTrace) {
         playbackState.add(
           playbackState.value.copyWith(
@@ -81,6 +81,7 @@ class PodpineAudioHandler extends BaseAudioHandler with SeekHandler {
       },
     );
     _indexSubscription = _player.currentIndexStream.listen(_broadcastItem);
+    _durationSubscription = _player.durationStream.listen(_onDuration);
     _discontinuitySubscription = _player.positionDiscontinuityStream.listen(
       _onPositionDiscontinuity,
     );
@@ -91,9 +92,11 @@ class PodpineAudioHandler extends BaseAudioHandler with SeekHandler {
   late final Future<void> _ready;
   StreamSubscription<PlaybackEvent>? _eventSubscription;
   StreamSubscription<int?>? _indexSubscription;
+  StreamSubscription<Duration?>? _durationSubscription;
   StreamSubscription<PositionDiscontinuity>? _discontinuitySubscription;
   StreamSubscription<PlayerException>? _errorSubscription;
   final Set<int> _completedIndices = <int>{};
+  ProcessingState _lastProcessingState = ProcessingState.idle;
   int _queueGeneration = 0;
   Timer? _sleepTimer;
   bool _sleepAtEpisodeEnd = false;
@@ -330,16 +333,57 @@ class PodpineAudioHandler extends BaseAudioHandler with SeekHandler {
     return position;
   }
 
+  /// Feeds often omit or misstate an episode's length; once the media has
+  /// loaded, its real length replaces it, for the seek bar here and on the
+  /// lock screen.
+  void _onDuration(Duration? duration) {
+    final index = _player.currentIndex;
+    final items = queue.value;
+    if (duration == null ||
+        duration <= Duration.zero ||
+        index == null ||
+        index < 0 ||
+        index >= items.length ||
+        items[index].duration == duration) {
+      return;
+    }
+    final updated = items[index].copyWith(duration: duration);
+    final next = List<MediaItem>.of(items)..[index] = updated;
+    queue.add(List<MediaItem>.unmodifiable(next));
+    if (mediaItem.value?.id == updated.id) mediaItem.add(updated);
+  }
+
   void _broadcastItem(int? index) {
     final items = queue.value;
     if (index == null || index < 0 || index >= items.length) return;
     mediaItem.add(items[index]);
   }
 
-  void _broadcastState(PlaybackEvent event) {
-    if (event.processingState == ProcessingState.completed) {
+  /// Events from the player itself. Only a change into `completed`, at the
+  /// end of the media, finishes an episode: [_broadcastState] is also called
+  /// by hand after queue changes, when the player may still report the
+  /// previous episode's `completed` state against the new queue's index.
+  void _onPlaybackEvent(PlaybackEvent event) {
+    final enteredCompleted =
+        event.processingState == ProcessingState.completed &&
+        _lastProcessingState != ProcessingState.completed;
+    _lastProcessingState = event.processingState;
+    if (enteredCompleted &&
+        reachedEnd(event.updatePosition, event.duration ?? _player.duration)) {
       _emitCompletion(event.currentIndex);
     }
+    _broadcastState(event);
+  }
+
+  /// Whether [position] is at the end of media lasting [duration]. Unknown
+  /// lengths never count: playback that has not loaded has not finished.
+  @visibleForTesting
+  static bool reachedEnd(Duration position, Duration? duration) =>
+      duration != null &&
+      duration > Duration.zero &&
+      position >= duration - const Duration(seconds: 30);
+
+  void _broadcastState(PlaybackEvent event) {
     playbackState.add(
       PlaybackState(
         controls: notificationControls(playing: _player.playing),
@@ -365,7 +409,16 @@ class PodpineAudioHandler extends BaseAudioHandler with SeekHandler {
 
   void _onPositionDiscontinuity(PositionDiscontinuity discontinuity) {
     if (discontinuity.reason != PositionDiscontinuityReason.autoAdvance) return;
-    _emitCompletion(discontinuity.previousEvent.currentIndex);
+    final previous = discontinuity.previousEvent;
+    // The event is a snapshot from when it was sent; playback has moved on.
+    final elapsed = DateTime.now().difference(previous.updateTime);
+    final reached =
+        previous.updatePosition +
+        Duration(
+          microseconds: (elapsed.inMicroseconds * _player.speed).round(),
+        );
+    if (!reachedEnd(reached, previous.duration)) return;
+    _emitCompletion(previous.currentIndex);
   }
 
   void _emitCompletion(int? index) {
@@ -425,6 +478,7 @@ class PodpineAudioHandler extends BaseAudioHandler with SeekHandler {
     _sleepTimer?.cancel();
     await _eventSubscription?.cancel();
     await _indexSubscription?.cancel();
+    await _durationSubscription?.cancel();
     await _discontinuitySubscription?.cancel();
     await _errorSubscription?.cancel();
     await _player.dispose();

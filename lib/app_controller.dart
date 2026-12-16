@@ -614,6 +614,23 @@ class AppController extends ChangeNotifier {
     );
   }
 
+  /// Moves a queued episode to the top, so the one playing leads Up next.
+  /// Episodes not in the queue are left out of it.
+  Future<void> moveToFrontOfQueue(int episodeId) async {
+    final order = await database.queueEpisodeIds();
+    if (order.isEmpty || order.first == episodeId) return;
+    if (!order.contains(episodeId)) return;
+    final desired = [episodeId, ...order.where((id) => id != episodeId)];
+    await database.reorderQueue(desired);
+    if (!desired.any((id) => id > 0)) return;
+    await _submitQueueOperation(
+      type: 'queue_reorder',
+      baseOrder: order,
+      desiredOrder: desired,
+      offlineMessage: 'Queue order saved offline.',
+    );
+  }
+
   Future<void> clearQueue() async {
     final removedIds = await database.queueEpisodeIds();
     if (removedIds.isEmpty) return;

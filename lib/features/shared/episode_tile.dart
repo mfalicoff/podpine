@@ -335,7 +335,7 @@ class EpisodeTile extends ConsumerWidget {
     ).format(episode.publishedAt.toLocal());
     final minutes = (episode.durationSeconds / 60).round();
     return minutes > 0
-        ? '$published — ${context.l10n.minutesShort(minutes)}'
+        ? '$published — ${context.l10n.lengthShort(minutes)}'
         : published;
   }
 }

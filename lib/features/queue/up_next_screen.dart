@@ -88,7 +88,7 @@ class _NowPlaying extends ConsumerWidget {
                       [
                         episode.podcastTitle,
                         if (total > 0 && remaining > 0)
-                          context.l10n.minutesShort(remaining),
+                          context.l10n.lengthShort(remaining),
                       ].join(' — ').toUpperCase(),
                       style: tokens.mono(),
                     ),

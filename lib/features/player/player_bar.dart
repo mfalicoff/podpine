@@ -31,7 +31,8 @@ class PlayerBar extends ConsumerWidget {
       child: Material(
         color: tokens.panel,
         child: InkWell(
-          onTap: () => Navigator.of(context).push(
+          // The root navigator: the full player covers the bottom bar too.
+          onTap: () => Navigator.of(context, rootNavigator: true).push(
             MediaQuery.of(context).disableAnimations
                 ? PageRouteBuilder<void>(
                     fullscreenDialog: true,
@@ -253,7 +254,7 @@ class _FullPlayer extends ConsumerWidget {
     final sleep = player.sleepAtEpisodeEnd
         ? context.l10n.endOfEpisode
         : switch (player.sleepTimerRemaining) {
-            final remaining? => context.l10n.minutesShort(
+            final remaining? => context.l10n.lengthShort(
               remaining.inMinutes + 1,
             ),
             null => null,
@@ -307,32 +308,7 @@ class _FullPlayer extends ConsumerWidget {
               style: tokens.mono(color: tokens.ink),
             ),
             const SizedBox(height: 20),
-            Slider(
-              value: player.position.inMilliseconds
-                  .toDouble()
-                  .clamp(0, max)
-                  .toDouble(),
-              max: max,
-              onChanged: (value) =>
-                  player.seek(Duration(milliseconds: value.round())),
-              activeColor: tokens.signal,
-              thumbColor: tokens.signal,
-              semanticFormatterCallback: (value) =>
-                  '${context.l10n.playbackPosition} ${_time(Duration(milliseconds: value.round()))}',
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(_time(player.position), style: tokens.mono(size: 12)),
-                  Text(
-                    '-${_time(player.duration - player.position)}',
-                    style: tokens.mono(size: 12),
-                  ),
-                ],
-              ),
-            ),
+            _SeekBar(player: player, max: max),
             const SizedBox(height: 12),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -436,12 +412,7 @@ class _FullPlayer extends ConsumerWidget {
     );
   }
 
-  static String _time(Duration value) {
-    final duration = value.isNegative ? Duration.zero : value;
-    final minutes = duration.inMinutes;
-    final seconds = duration.inSeconds.remainder(60).toString().padLeft(2, '0');
-    return '$minutes:$seconds';
-  }
+  static String _time(Duration value) => clockTime(value);
 
   static Future<void> _showSpeed(
     BuildContext context,
@@ -708,6 +679,95 @@ class SkipIcon extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// "4:05", or "1:04:05" from an hour on.
+String clockTime(Duration value) {
+  final duration = value.isNegative ? Duration.zero : value;
+  final hours = duration.inHours;
+  final minutes = duration.inMinutes.remainder(60);
+  final seconds = duration.inSeconds.remainder(60).toString().padLeft(2, '0');
+  return hours > 0
+      ? '$hours:${minutes.toString().padLeft(2, '0')}:$seconds'
+      : '$minutes:$seconds';
+}
+
+/// The scrubber. Dragging moves only the thumb and the times; the seek is
+/// sent once, on release, so playback does not stutter or pull the thumb
+/// back mid-drag. The thumb grows while held, to see and grab it.
+class _SeekBar extends StatefulWidget {
+  const _SeekBar({required this.player, required this.max});
+
+  final PlayerController player;
+  final double max;
+
+  @override
+  State<_SeekBar> createState() => _SeekBarState();
+}
+
+class _SeekBarState extends State<_SeekBar> {
+  double? _dragging;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = PodpineTokens.of(context);
+    final player = widget.player;
+    final value = (_dragging ?? player.position.inMilliseconds.toDouble())
+        .clamp(0, widget.max)
+        .toDouble();
+    final shown = Duration(milliseconds: value.round());
+    final held = _dragging != null;
+    return Column(
+      children: [
+        SliderTheme(
+          data: SliderTheme.of(context).copyWith(
+            trackHeight: held ? 6 : 4,
+            thumbShape: RoundSliderThumbShape(
+              enabledThumbRadius: held ? 14 : 9,
+              pressedElevation: 2,
+            ),
+            overlayShape: RoundSliderOverlayShape(
+              overlayRadius: held ? 30 : 22,
+            ),
+          ),
+          child: Slider(
+            value: value,
+            max: widget.max,
+            onChangeStart: (start) => setState(() => _dragging = start),
+            onChanged: (next) => setState(() => _dragging = next),
+            onChangeEnd: (end) async {
+              await player.seek(Duration(milliseconds: end.round()));
+              if (mounted) setState(() => _dragging = null);
+            },
+            activeColor: tokens.signal,
+            thumbColor: tokens.signal,
+            semanticFormatterCallback: (value) =>
+                '${context.l10n.playbackPosition} '
+                '${clockTime(Duration(milliseconds: value.round()))}',
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                clockTime(shown),
+                style: tokens.mono(
+                  size: held ? 14 : 12,
+                  color: held ? tokens.signal : null,
+                ),
+              ),
+              Text(
+                '-${clockTime(player.duration - shown)}',
+                style: tokens.mono(size: held ? 14 : 12),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

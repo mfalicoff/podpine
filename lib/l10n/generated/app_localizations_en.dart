@@ -300,6 +300,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String hoursMinutesShort(int hours, int minutes) {
+    return '$hours hr $minutes min';
+  }
+
+  @override
+  String hoursShort(int hours) {
+    return '$hours hr';
+  }
+
+  @override
   String get exitSelection => 'Exit selection';
 
   @override

@@ -4,7 +4,14 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:podpine/core/artwork/artwork_disk_cache.dart';
+import 'package:podpine/core/artwork/artwork_image.dart';
+import 'package:podpine/core/l10n.dart';
+import 'package:podpine/features/player/player_bar.dart';
 import 'package:podpine/features/shared/artwork.dart';
+import 'package:podpine/l10n/generated/app_localizations_en.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -33,6 +40,52 @@ void main() {
     testImage.dispose();
   });
 
+  test('decode sizes round up to shared steps', () {
+    expect(Artwork.decodeSize(58 * 3), 192);
+    expect(Artwork.decodeSize(96), 96);
+    expect(Artwork.decodeSize(167.5 * 3), 768);
+    expect(Artwork.decodeSize(4000), 1536);
+  });
+
+  test('artwork downloads once however many sizes ask for it', () async {
+    final cache = _MemoryCache();
+    var requests = 0;
+    ArtworkImage.cache = cache;
+    ArtworkImage.client = MockClient((request) async {
+      requests++;
+      return http.Response.bytes([1, 2, 3], 200);
+    });
+    addTearDown(() {
+      ArtworkImage.cache = const ArtworkDiskCache();
+      ArtworkImage.client = http.Client();
+    });
+    const url = 'https://example.test/cover.jpg';
+
+    final both = await Future.wait([
+      ArtworkImage.bytes(url),
+      ArtworkImage.bytes(url),
+    ]);
+    await pumpEventQueue();
+    final later = await ArtworkImage.bytes(url);
+
+    expect(requests, 1);
+    expect(both.first, [1, 2, 3]);
+    expect(later, [1, 2, 3]);
+    expect(cache.files[url], [1, 2, 3]);
+  });
+
+  test('times and lengths show hours', () {
+    expect(clockTime(const Duration(minutes: 4, seconds: 5)), '4:05');
+    expect(
+      clockTime(const Duration(hours: 1, minutes: 4, seconds: 5)),
+      '1:04:05',
+    );
+    final l10n = AppLocalizationsEn();
+    expect(l10n.lengthShort(47), '47 min');
+    expect(l10n.lengthShort(60), '1 hr');
+    expect(l10n.lengthShort(125), '2 hr 5 min');
+  });
+
   testWidgets('shows the artwork placeholder while a cold image loads', (
     tester,
   ) async {
@@ -52,7 +105,8 @@ void main() {
   testWidgets('keeps resized artwork cached across widget disposal', (
     tester,
   ) async {
-    imageCache.maximumSizeBytes = 2048;
+    // Room for one 96 × 96 decode, the smallest size step.
+    imageCache.maximumSizeBytes = 64 * 1024;
     final provider = _ControlledImageProvider(testImage)..complete();
 
     await tester.pumpWidget(_artwork(provider: provider, size: 10));
@@ -60,8 +114,8 @@ void main() {
 
     final image = tester.widget<Image>(find.byType(Image));
     final resizedProvider = image.image as ResizeImage;
-    expect(resizedProvider.width, 10);
-    expect(resizedProvider.height, 10);
+    expect(resizedProvider.width, 96);
+    expect(resizedProvider.height, 96);
     expect(find.text('P'), findsNothing);
     expect(provider.loadCount, 1);
 
@@ -117,4 +171,14 @@ class _ControlledImageProvider extends ImageProvider<_ControlledImageProvider> {
       _ready.future.then((_) => ImageInfo(image: image.clone())),
     );
   }
+}
+
+class _MemoryCache implements ArtworkDiskCache {
+  final files = <String, Uint8List>{};
+
+  @override
+  Future<Uint8List?> read(String url) async => files[url];
+
+  @override
+  Future<void> write(String url, Uint8List bytes) async => files[url] = bytes;
 }

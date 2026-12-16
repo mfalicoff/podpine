@@ -544,7 +544,7 @@ class _EpisodeCard extends StatelessWidget {
                     Text(
                       [
                         ?date,
-                        if (minutes > 0) context.l10n.minutesShort(minutes),
+                        if (minutes > 0) context.l10n.lengthShort(minutes),
                         if (played) context.l10n.played,
                         if (local?.downloaded ?? episode.downloaded)
                           context.l10n.downloaded,

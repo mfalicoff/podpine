@@ -24,6 +24,64 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/link.dart';
 
 void main() {
+  testWidgets('what is playing stays in view on pages opened over sections', (
+    tester,
+  ) async {
+    final cleanup = await _pumpShell(
+      tester,
+      const Size(390, 844),
+      nowPlaying: _playing,
+    );
+    expect(_inBar('Long conversation'), findsOneWidget);
+
+    await tester.tap(find.text('FIND'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SearchScreen), findsOneWidget);
+    expect(_inBar('Long conversation'), findsOneWidget);
+
+    // Switching sections closes the page.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    await tester.pumpAndSettle();
+    expect(find.byType(SearchScreen), findsNothing);
+    expect(
+      tester.widget<SectionTabs>(find.byType(SectionTabs)).selectedIndex,
+      2,
+    );
+    expect(_inBar('Long conversation'), findsOneWidget);
+    await cleanup();
+  });
+
+  testWidgets('dragging the seek bar seeks once, on release, in h:mm:ss', (
+    tester,
+  ) async {
+    final seeks = <Duration>[];
+    final cleanup = await _pumpShell(
+      tester,
+      const Size(390, 844),
+      nowPlaying: _playing,
+      seeks: seeks,
+    );
+    await tester.tap(_inBar('Long conversation'));
+    await tester.pumpAndSettle();
+    expect(find.text('-2:00:00'), findsOneWidget);
+
+    final slider = find.byType(Slider);
+    final gesture = await tester.startGesture(tester.getCenter(slider));
+    await tester.pump();
+    await gesture.moveBy(const Offset(40, 0));
+    await tester.pump();
+    expect(seeks, isEmpty);
+    expect(find.textContaining(RegExp(r'^1:\d\d:\d\d$')), findsOneWidget);
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(seeks, hasLength(1));
+    expect(seeks.single, greaterThan(const Duration(hours: 1)));
+    await cleanup();
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late GoldenFileComparator originalGoldenComparator;
@@ -215,10 +273,36 @@ void main() {
   });
 }
 
+Finder _inBar(String text) =>
+    find.descendant(of: find.byType(PlayerBar), matching: find.text(text));
+
+final _playing = EpisodeRecord(
+  id: 501,
+  podcastId: 7,
+  podcastTitle: 'Test Cast',
+  title: 'Long conversation',
+  description: '',
+  artworkUrl: '',
+  audioUrl: 'https://example.test/501.mp3',
+  publishedAt: DateTime.utc(2026, 12, 1),
+  durationSeconds: 2 * 3600,
+  positionSeconds: 0,
+  completed: false,
+  queued: false,
+  downloaded: false,
+  isYoutube: false,
+  chaptersJson: '[]',
+  playbackIntent: 'progress',
+  playbackMediaIdentity: 'https://example.test/501.mp3',
+  updatedAt: DateTime.utc(2026, 12, 1),
+);
+
 Future<Future<void> Function()> _pumpShell(
   WidgetTester tester,
   Size size, {
   double textScale = 1,
+  EpisodeRecord? nowPlaying,
+  List<Duration>? seeks,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -235,10 +319,10 @@ Future<Future<void> Function()> _pumpShell(
         ..demoMode = true;
   final player = PlayerController(
     database,
-    _TestAudioHandler(),
+    _TestAudioHandler(seeks),
     (_, _) async {},
     (_, _) async {},
-  );
+  )..current = nowPlaying;
   final downloads = DownloadManager(database);
   Future<void> cleanup() async {
     await tester.pumpWidget(const SizedBox.shrink());
@@ -308,7 +392,14 @@ double _contrast(Color first, Color second) {
       (darkest.computeLuminance() + .05);
 }
 
-class _TestAudioHandler extends BaseAudioHandler {}
+class _TestAudioHandler extends BaseAudioHandler {
+  _TestAudioHandler([this.seeks]);
+
+  final List<Duration>? seeks;
+
+  @override
+  Future<void> seek(Duration position) async => seeks?.add(position);
+}
 
 class _TolerantGoldenFileComparator extends LocalFileComparator {
   _TolerantGoldenFileComparator(

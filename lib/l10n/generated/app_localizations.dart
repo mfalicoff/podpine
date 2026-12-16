@@ -622,6 +622,18 @@ abstract class AppLocalizations {
   /// **'{count} min'**
   String minutesShort(int count);
 
+  /// No description provided for @hoursMinutesShort.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} hr {minutes} min'**
+  String hoursMinutesShort(int hours, int minutes);
+
+  /// No description provided for @hoursShort.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} hr'**
+  String hoursShort(int hours);
+
   /// No description provided for @exitSelection.
   ///
   /// In en, this message translates to:

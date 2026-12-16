@@ -18,6 +18,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     this._setCompleted, {
     Future<String> Function(EpisodeRecord episode)? chapterLoader,
     this.recordSeek,
+    this.moveToFrontOfQueue,
   }) : _loadChapters = chapterLoader {
     WidgetsBinding.instance.addObserver(this);
     _playbackSubscription = _handler.playbackState.listen(_onPlaybackState);
@@ -35,6 +36,9 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
   _setCompleted;
   final Future<void> Function(EpisodeRecord episode, Duration position)?
   recordSeek;
+
+  /// Puts a queued episode at the top of Up next when it starts.
+  final Future<void> Function(int episodeId)? moveToFrontOfQueue;
   final Future<String> Function(EpisodeRecord episode)? _loadChapters;
   final Map<int, EpisodeRecord> _episodesById = <int, EpisodeRecord>{};
   final Set<String> _handledCompletionEvents = <String>{};
@@ -81,7 +85,14 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
   String? error;
   bool errorCanRetry = false;
 
-  Duration get duration => Duration(seconds: current?.durationSeconds ?? 0);
+  /// The loaded media's length when known, else the feed's.
+  Duration get duration {
+    final media = _mediaDuration;
+    if (media != null && media > Duration.zero) return media;
+    return Duration(seconds: current?.durationSeconds ?? 0);
+  }
+
+  Duration? _mediaDuration;
 
   List<PodcastChapter> get chapters {
     final episode = current;
@@ -132,6 +143,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     );
     _completedEpisodeIds.remove(episode.id);
     current = episode;
+    _mediaDuration = null;
     unawaited(_hydrateChapters(episode));
     // The stored row is fresher than a copy a screen may still hold.
     final resumePosition =
@@ -152,6 +164,12 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     errorCanRetry = false;
     _selectEffectiveSettings(episode.podcastId);
     notifyListeners();
+
+    try {
+      await moveToFrontOfQueue?.call(episode.id);
+    } catch (_) {
+      // Playback matters more than the queue order.
+    }
 
     if (episode.audioUrl.trim().isEmpty) {
       _demoPlayback = true;
@@ -410,14 +428,23 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _onMediaItem(MediaItem? item) {
-    if (item == null || _demoPlayback || _selectingEpisode) return;
+    if (item == null || _demoPlayback) return;
     final episodeId = episodeIdForMediaItem(item);
+    if (episodeId != null && episodeId == current?.id) {
+      final known = item.duration;
+      if (known != null && known > Duration.zero && known != _mediaDuration) {
+        _mediaDuration = known;
+        notifyListeners();
+      }
+    }
+    if (_selectingEpisode) return;
     final episode = episodeId == null ? null : _episodesById[episodeId];
     if (episode == null || episode.id == current?.id) return;
 
     final previousEpisode = current;
     final previousPosition = position;
     current = episode;
+    _mediaDuration = item.duration;
     _pendingResume = null;
     unawaited(_hydrateChapters(episode));
     position = _playbackState.position;

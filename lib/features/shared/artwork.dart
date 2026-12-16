@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/artwork/artwork_image.dart';
 import '../../core/theme.dart';
 import '../../core/metadata_sanitizer.dart';
 
@@ -30,13 +31,24 @@ class Artwork extends StatelessWidget {
     (Color(0xFF111111), Color(0xFFFF4F1A)),
   ];
 
+  /// Decoded sizes are rounded up to a few steps, so the same cover drawn
+  /// at slightly different sizes shares one decoded image.
+  @visibleForTesting
+  static int decodeSize(double pixels) {
+    for (final step in const [96, 192, 384, 768]) {
+      if (pixels <= step) return step;
+    }
+    return 1536;
+  }
+
   @override
   Widget build(BuildContext context) {
     final safeUrl = MetadataSanitizer.safeHttpUrl(url);
-    final cacheDimension = (size * MediaQuery.devicePixelRatioOf(context))
-        .ceil();
+    final cacheDimension = decodeSize(
+      size * MediaQuery.devicePixelRatioOf(context),
+    );
     final source =
-        imageProvider ?? (safeUrl.isEmpty ? null : NetworkImage(safeUrl));
+        imageProvider ?? (safeUrl.isEmpty ? null : ArtworkImage(safeUrl));
     final cachedSource = source == null
         ? null
         : ResizeImage.resizeIfNeeded(cacheDimension, cacheDimension, source);
