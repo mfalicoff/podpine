@@ -16,6 +16,7 @@ import 'package:podpine/features/player/player_bar.dart';
 import 'package:podpine/features/player/player_controller.dart';
 import 'package:podpine/features/shared/linkified_text.dart';
 import 'package:podpine/features/search/search_screen.dart';
+import 'package:podpine/features/playlists/playlists_screen.dart';
 import 'package:podpine/features/shell/app_shell.dart';
 import 'package:podpine/l10n/generated/app_localizations.dart';
 import 'package:podpine/providers.dart';
@@ -105,6 +106,18 @@ void main() {
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.digit4);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<SectionTabs>(find.byType(SectionTabs)).selectedIndex,
+      3,
+    );
+    expect(find.byType(PlaylistsScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit5);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
     await tester.pumpAndSettle();
 

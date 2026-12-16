@@ -1039,7 +1039,7 @@ abstract class AppLocalizations {
   /// No description provided for @keyboardNavigationHint.
   ///
   /// In en, this message translates to:
-  /// **'Use Alt plus 1 through 3 to switch sections, and Alt plus 4 to find podcasts.'**
+  /// **'Use Alt plus 1 through 4 to switch sections, and Alt plus 5 to find podcasts.'**
   String get keyboardNavigationHint;
 
   /// No description provided for @settings.
@@ -1095,6 +1095,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Downloads'**
   String get downloadsSection;
+
+  /// No description provided for @playlists.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlists'**
+  String get playlists;
+
+  /// No description provided for @playlistCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 playlist} other{{count} playlists}}'**
+  String playlistCount(int count);
+
+  /// No description provided for @noPlaylists.
+  ///
+  /// In en, this message translates to:
+  /// **'No playlists yet'**
+  String get noPlaylists;
+
+  /// No description provided for @noPlaylistsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Create smart playlists in Pinepods on the web. They appear here after a refresh.'**
+  String get noPlaylistsBody;
+
+  /// No description provided for @playlistsUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlists need a Pinepods server'**
+  String get playlistsUnsupported;
+
+  /// No description provided for @playlistsUnsupportedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to Pinepods to see your smart playlists here.'**
+  String get playlistsUnsupportedBody;
+
+  /// No description provided for @playlistsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load playlists'**
+  String get playlistsUnavailable;
+
+  /// No description provided for @playlistEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing in this playlist'**
+  String get playlistEmpty;
+
+  /// No description provided for @playlistEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Its rules match no episodes right now. New episodes are added as they arrive.'**
+  String get playlistEmptyBody;
+
+  /// No description provided for @queueAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Queue all'**
+  String get queueAll;
+
+  /// No description provided for @queuedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Added 1 episode to the queue} other{Added {count} episodes to the queue}}'**
+  String queuedCount(int count);
+
+  /// No description provided for @systemPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Built in'**
+  String get systemPlaylist;
 
   /// No description provided for @downloadStorage.
   ///

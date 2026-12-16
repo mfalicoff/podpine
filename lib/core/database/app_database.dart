@@ -439,8 +439,7 @@ class AppDatabase extends _$AppDatabase {
     return query.watch().map(
       (rows) => {
         for (final row in rows)
-          if (row.read(latest) case final date?)
-            row.read(episodeRows.podcastId)!: date,
+          row.read(episodeRows.podcastId)!: ?row.read(latest),
       },
     );
   }
@@ -535,6 +534,16 @@ class AppDatabase extends _$AppDatabase {
   Future<List<EpisodeRecord>> allEpisodes() => (select(
     episodeRows,
   )..orderBy([(episode) => OrderingTerm.desc(episode.publishedAt)])).get();
+
+  /// Episodes with [ids], in the order given; unknown ids are skipped.
+  Stream<List<EpisodeRecord>> watchEpisodesByIds(List<int> ids) {
+    if (ids.isEmpty) return Stream.value(const <EpisodeRecord>[]);
+    final position = {for (var i = 0; i < ids.length; i++) ids[i]: i};
+    return (select(episodeRows)..where((row) => row.id.isIn(ids))).watch().map(
+      (rows) =>
+          rows..sort((a, b) => position[a.id]!.compareTo(position[b.id]!)),
+    );
+  }
 
   Future<EpisodeRecord?> episodeById(int episodeId) => (select(
     episodeRows,

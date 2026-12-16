@@ -188,6 +188,31 @@ abstract interface class PodcastBackend {
   Future<void> removeFromQueue(int userId, int episodeId);
 }
 
+/// A server playlist. Pinepods playlists are smart: the server picks
+/// episodes by rules (played state, duration, podcasts) and keeps them fresh.
+class RemotePlaylist {
+  const RemotePlaylist({
+    required this.id,
+    required this.name,
+    this.description = '',
+    this.episodeCount,
+    this.isSystem = false,
+  });
+
+  final int id;
+  final String name;
+  final String description;
+  final int? episodeCount;
+  final bool isSystem;
+}
+
+abstract interface class PlaylistBackend {
+  Future<List<RemotePlaylist>> getPlaylists(int userId);
+
+  /// Episodes in the playlist's order, first page only (up to 200).
+  Future<List<RemoteEpisode>> getPlaylistEpisodes(int userId, int playlistId);
+}
+
 abstract interface class EpisodeDownloadBackend {
   Future<void> setEpisodeDownloaded(int userId, int episodeId, bool downloaded);
 }

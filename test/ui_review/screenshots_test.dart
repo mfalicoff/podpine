@@ -57,7 +57,7 @@ void main() {
       await session.dispose(tester);
     });
 
-    final sections = ['Up next', 'Inbox', 'Library'];
+    final sections = ['Up next', 'Inbox', 'Library', 'Playlists'];
     for (final section in sections) {
       testWidgets('$section ($mode)', skip: !_enabled, (tester) async {
         final session = await _Session.pump(tester, phone, brightness);
@@ -233,6 +233,8 @@ class _Session {
       of: find.byType(SectionTabs),
       matching: find.text(label),
     );
+    await tester.ensureVisible(destination);
+    await tester.pump();
     await tester.tap(destination);
     await _settle(tester);
   }

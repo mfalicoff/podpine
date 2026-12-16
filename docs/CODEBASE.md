@@ -43,6 +43,7 @@ during the UI rebuild.
 | `home/` | `HomeScreen`: greeting, continue-listening hero, filterable all-episodes list, account menu (theme, diagnostics, disconnect). |
 | `inbox/` | `InboxScreen` + `inbox_models.dart` (swipe actions, sort, per-podcast overrides). |
 | `library/` | `LibraryScreen` (grid/list, folders, sort) + `library_models.dart`. |
+| `playlists/` | `PlaylistsScreen` + `PlaylistScreen`: Pinepods smart playlists (read-only; built on the server). Episodes from subscribed podcasts are cached locally so they play and sync normally. Demo mode has three built-in rule playlists. |
 | `queue/` | `QueueScreen` (reorderable, server-synced). |
 | `search/` | `SearchScreen` (Pinepods discovery via Podcast Index / iTunes). |
 | `details/` | `PodcastDetailScreen` **and** `EpisodeDetailScreen` (same file). |

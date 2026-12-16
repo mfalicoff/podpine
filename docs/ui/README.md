@@ -186,7 +186,7 @@ Done on `redesign/editorial`:
 - Theme: `PodpineTheme` + `PodpineTokens` (paper, ink, signal, graphite, dim,
   rule, panel). Signal orange is reserved for playback and new counts.
 - Shell: Up next / Inbox / Library section tabs, black bottom bar with the
-  mini player, Find (Discover) and Settings. Alt+1–3 switch sections, Alt+4
+  mini player, Find (Discover) and Settings. Alt+1–4 switch sections, Alt+5
   opens Find. Content is capped at 760px on wide screens.
 - Up next: now playing (or continue listening) hero, numbered reorderable
   queue, and an "All episodes" link to the old filtered feed.

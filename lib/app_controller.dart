@@ -455,6 +455,105 @@ class AppController extends ChangeNotifier {
     }
   }
 
+  /// Whether the Playlists section has anything to show.
+  bool get supportsPlaylists => demoMode || backend is PlaylistBackend;
+
+  /// Server playlists, or demo playlists built from the demo episodes.
+  Future<List<RemotePlaylist>> playlists() async {
+    if (demoMode) {
+      final episodes = await database.allEpisodes();
+      return [
+        for (final (playlist, rule) in _demoPlaylists)
+          RemotePlaylist(
+            id: playlist.id,
+            name: playlist.name,
+            description: playlist.description,
+            isSystem: true,
+            episodeCount: episodes.where(rule).length,
+          ),
+      ];
+    }
+    final currentBackend = backend;
+    final currentUserId = userId;
+    if (currentBackend is! PlaylistBackend || currentUserId == null) {
+      return const <RemotePlaylist>[];
+    }
+    return (currentBackend as PlaylistBackend).getPlaylists(currentUserId);
+  }
+
+  /// Ids of a playlist's episodes, in order. Episodes from podcasts this
+  /// device knows are cached locally first, so they play, download and sync
+  /// like any other episode; others are left out.
+  Future<List<int>> playlistEpisodeIds(RemotePlaylist playlist) async {
+    if (demoMode) {
+      final rule = _demoPlaylists
+          .firstWhere((entry) => entry.$1.id == playlist.id)
+          .$2;
+      final episodes = (await database.allEpisodes()).where(rule).toList()
+        ..sort((a, b) => b.publishedAt.compareTo(a.publishedAt));
+      return [for (final episode in episodes) episode.id];
+    }
+    final currentBackend = backend;
+    final currentUserId = userId;
+    if (currentBackend is! PlaylistBackend || currentUserId == null) {
+      return const <int>[];
+    }
+    final remote = await (currentBackend as PlaylistBackend)
+        .getPlaylistEpisodes(currentUserId, playlist.id);
+    final podcasts = {
+      for (final podcast in await database.watchPodcasts().first)
+        podcast.id: podcast,
+    };
+    final existing = {
+      for (final episode in await database.allEpisodes()) episode.id: episode,
+    };
+    final cacheable = remote
+        .where((episode) => podcasts.containsKey(episode.podcastId))
+        .toList(growable: false);
+    await database.upsertEpisodes(
+      cacheable.map(
+        (episode) => _episodeCompanion(
+          episode,
+          podcastId: episode.podcastId,
+          podcastTitle: podcasts[episode.podcastId]!.title,
+          existing: existing[episode.id],
+        ),
+      ),
+    );
+    return [for (final episode in cacheable) episode.id];
+  }
+
+  static final _demoPlaylists =
+      <(RemotePlaylist, bool Function(EpisodeRecord))>[
+        (
+          const RemotePlaylist(
+            id: -1,
+            name: 'Fresh releases',
+            description: 'Everything you have not played, newest first.',
+          ),
+          (episode) => !episode.completed,
+        ),
+        (
+          const RemotePlaylist(
+            id: -2,
+            name: 'Quick listens',
+            description: 'Unplayed episodes of 45 minutes or less.',
+          ),
+          (episode) =>
+              !episode.completed &&
+              episode.durationSeconds > 0 &&
+              episode.durationSeconds <= 45 * 60,
+        ),
+        (
+          const RemotePlaylist(
+            id: -3,
+            name: 'Almost done',
+            description: 'Episodes you have started and not finished.',
+          ),
+          (episode) => !episode.completed && episode.positionSeconds > 0,
+        ),
+      ];
+
   Future<String> loadChapters(EpisodeRecord episode) async {
     if (episode.chaptersJson != '[]' ||
         backend == null ||

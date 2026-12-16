@@ -102,6 +102,67 @@ void main() {
       );
     });
 
+    test('reads smart playlists', () async {
+      final backend = _fixtureBackend(
+        '/api/data/get_playlists',
+        {
+          'playlists': [
+            {
+              'playlist_id': 3,
+              'user_id': 42,
+              'name': 'Quick Listens',
+              'description': 'Short episodes under 15 minutes',
+              'is_system_playlist': true,
+              'episode_count': 12,
+              'sort_order': 'date_desc',
+            },
+            {
+              'playlist_id': 9,
+              'user_id': 42,
+              'name': ' Commute ',
+              'description': null,
+              'is_system_playlist': false,
+              'episode_count': null,
+            },
+          ],
+        },
+        expectedQuery: const {'user_id': '42'},
+      );
+
+      final playlists = await backend.getPlaylists(42);
+
+      expect(playlists.map((playlist) => playlist.id), [3, 9]);
+      expect(playlists.first.name, 'Quick Listens');
+      expect(playlists.first.isSystem, isTrue);
+      expect(playlists.first.episodeCount, 12);
+      expect(playlists.last.name, 'Commute');
+      expect(playlists.last.description, isEmpty);
+      expect(playlists.last.episodeCount, isNull);
+    });
+
+    test('reads a playlist page of episodes in order', () async {
+      final queued = (_fixture('queue')['Data'] as List).cast<Map>();
+      final backend = _fixtureBackend(
+        '/api/data/get_playlist_episodes',
+        {
+          'episodes': queued,
+          'playlist_info': {'name': 'Quick Listens', 'episode_count': 1},
+          'total': queued.length,
+        },
+        expectedQuery: const {
+          'user_id': '42',
+          'playlist_id': '3',
+          'limit': '200',
+          'offset': '0',
+        },
+      );
+
+      final episodes = await backend.getPlaylistEpisodes(42, 3);
+
+      expect(episodes.single.id, 202);
+      expect(episodes.single.title, 'Queued fixture');
+    });
+
     test('fetches and normalizes Podcasting 2.0 chapters', () async {
       final backend = _fixtureBackend(
         '/api/data/fetch_podcasting_2_data',

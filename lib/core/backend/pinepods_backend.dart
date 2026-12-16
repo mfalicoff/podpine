@@ -16,7 +16,11 @@ class PinepodsException implements Exception {
 }
 
 class PinepodsBackend
-    implements PodcastBackend, EpisodeDownloadBackend, QueueControlBackend {
+    implements
+        PodcastBackend,
+        EpisodeDownloadBackend,
+        QueueControlBackend,
+        PlaylistBackend {
   PinepodsBackend({
     required String serverUrl,
     required this.apiKey,
@@ -117,6 +121,37 @@ class PinepodsBackend
       'limit': '500',
     });
     return _mapRows(json, 'episodes', 'episodes', _episodeFromJson);
+  }
+
+  @override
+  Future<List<RemotePlaylist>> getPlaylists(int userId) async {
+    final json = await _get('/api/data/get_playlists', {'user_id': '$userId'});
+    return _mapRows(json, 'playlists', 'playlists', _playlistFromJson);
+  }
+
+  @override
+  Future<List<RemoteEpisode>> getPlaylistEpisodes(
+    int userId,
+    int playlistId,
+  ) async {
+    final json = await _get('/api/data/get_playlist_episodes', {
+      'user_id': '$userId',
+      'playlist_id': '$playlistId',
+      'limit': '200',
+      'offset': '0',
+    });
+    return _mapRows(json, 'episodes', 'playlist episodes', _episodeFromJson);
+  }
+
+  static RemotePlaylist _playlistFromJson(Map json) {
+    final count = _field(json, 'episode_count');
+    return RemotePlaylist(
+      id: _int(_field(json, 'playlist_id')),
+      name: '${_field(json, 'name') ?? ''}'.trim(),
+      description: '${_field(json, 'description') ?? ''}'.trim(),
+      episodeCount: count == null ? null : _int(count),
+      isSystem: _bool(_field(json, 'is_system_playlist')),
+    );
   }
 
   @override

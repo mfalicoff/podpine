@@ -10,6 +10,7 @@ import '../../core/theme.dart';
 import '../../providers.dart';
 import '../inbox/inbox_screen.dart';
 import '../library/library_screen.dart';
+import '../playlists/playlists_screen.dart';
 import '../player/player_bar.dart';
 import '../queue/up_next_screen.dart';
 import '../search/search_screen.dart';
@@ -31,7 +32,12 @@ class _AppShellState extends ConsumerState<AppShell>
     with WidgetsBindingObserver {
   int _index = 0;
 
-  static const _pages = [UpNextScreen(), InboxScreen(), LibraryScreen()];
+  static const _pages = [
+    UpNextScreen(),
+    InboxScreen(),
+    LibraryScreen(),
+    PlaylistsScreen(),
+  ];
 
   @override
   void initState() {
@@ -66,13 +72,14 @@ class _AppShellState extends ConsumerState<AppShell>
       LogicalKeyboardKey.digit1,
       LogicalKeyboardKey.digit2,
       LogicalKeyboardKey.digit3,
+      LogicalKeyboardKey.digit4,
     ];
     return Scaffold(
       body: CallbackShortcuts(
         bindings: {
           for (var index = 0; index < _pages.length; index++)
             SingleActivator(digits[index], alt: true): () => _select(index),
-          const SingleActivator(LogicalKeyboardKey.digit4, alt: true): () =>
+          const SingleActivator(LogicalKeyboardKey.digit5, alt: true): () =>
               openFind(context),
         },
         child: Focus(
@@ -149,7 +156,7 @@ class _Column extends StatelessWidget {
   );
 }
 
-/// Up next / Inbox / Library, typeset as large words. The inactive ones
+/// Up next / Inbox / Library / Playlists, typeset as large words. The inactive ones
 /// fade back; Inbox carries its new-episode count in signal orange.
 class SectionTabs extends ConsumerWidget {
   const SectionTabs({
@@ -166,7 +173,7 @@ class SectionTabs extends ConsumerWidget {
     final l10n = context.l10n;
     final tokens = PodpineTokens.of(context);
     final unread = ref.watch(inboxUnreadCountProvider).valueOrNull ?? 0;
-    final labels = [l10n.upNext, l10n.inbox, l10n.library];
+    final labels = [l10n.upNext, l10n.inbox, l10n.library, l10n.playlists];
     final style = Theme.of(context).textTheme.headlineMedium!;
     return Semantics(
       container: true,

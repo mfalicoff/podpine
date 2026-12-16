@@ -545,7 +545,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get keyboardNavigationHint =>
-      'Use Alt plus 1 through 3 to switch sections, and Alt plus 4 to find podcasts.';
+      'Use Alt plus 1 through 4 to switch sections, and Alt plus 5 to find podcasts.';
 
   @override
   String get settings => 'Settings';
@@ -573,6 +573,61 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get downloadsSection => 'Downloads';
+
+  @override
+  String get playlists => 'Playlists';
+
+  @override
+  String playlistCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count playlists',
+      one: '1 playlist',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get noPlaylists => 'No playlists yet';
+
+  @override
+  String get noPlaylistsBody =>
+      'Create smart playlists in Pinepods on the web. They appear here after a refresh.';
+
+  @override
+  String get playlistsUnsupported => 'Playlists need a Pinepods server';
+
+  @override
+  String get playlistsUnsupportedBody =>
+      'Connect to Pinepods to see your smart playlists here.';
+
+  @override
+  String get playlistsUnavailable => 'Couldn’t load playlists';
+
+  @override
+  String get playlistEmpty => 'Nothing in this playlist';
+
+  @override
+  String get playlistEmptyBody =>
+      'Its rules match no episodes right now. New episodes are added as they arrive.';
+
+  @override
+  String get queueAll => 'Queue all';
+
+  @override
+  String queuedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Added $count episodes to the queue',
+      one: 'Added 1 episode to the queue',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get systemPlaylist => 'Built in';
 
   @override
   String get downloadStorage => 'Storage';
