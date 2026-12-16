@@ -162,6 +162,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get disconnectServer => 'Disconnect server';
 
   @override
+  String get disconnectConfirmTitle => 'Disconnect from this server?';
+
+  @override
+  String get disconnectConfirmBody =>
+      'Your library, queue and downloads are removed from this device. They stay on the server.';
+
+  @override
+  String disconnectConfirmUnsent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count changes have not reached the server yet and will be lost.',
+      one: '1 change has not reached the server yet and will be lost.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get disconnect => 'Disconnect';
+
+  @override
   String get goodListening => 'Good listening.';
 
   @override

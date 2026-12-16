@@ -1302,7 +1302,13 @@ class AppDatabase extends _$AppDatabase {
           .map((row) => row.episodeId)
           .toList(growable: false);
 
-  Future<void> addToQueue(int episodeId, {int? afterEpisodeId}) async {
+  /// Adds to the end, after [afterEpisodeId], or at the front with
+  /// [front].
+  Future<void> addToQueue(
+    int episodeId, {
+    int? afterEpisodeId,
+    bool front = false,
+  }) async {
     final orderedIds = (await queueEpisodeIds())
         .where((id) => id != episodeId)
         .toList();
@@ -1311,7 +1317,7 @@ class AppDatabase extends _$AppDatabase {
         : orderedIds.indexOf(afterEpisodeId);
     orderedIds.insert(
       afterEpisodeId == null
-          ? orderedIds.length
+          ? (front ? 0 : orderedIds.length)
           : afterIndex < 0
           ? 0
           : afterIndex + 1,

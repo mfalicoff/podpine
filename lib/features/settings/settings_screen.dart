@@ -45,6 +45,10 @@ class SettingsScreen extends ConsumerWidget {
             label: app.demoMode ? l10n.leaveDemo : l10n.disconnectServer,
             color: tokens.danger,
             onTap: () async {
+              if (!app.demoMode && !await _confirmDisconnect(context, ref)) {
+                return;
+              }
+              if (!context.mounted) return;
               Navigator.of(context).pop();
               await app.disconnect();
             },
@@ -166,4 +170,33 @@ class _Row extends StatelessWidget {
       ),
     );
   }
+}
+
+Future<bool> _confirmDisconnect(BuildContext context, WidgetRef ref) async {
+  final unsent = (await ref.read(databaseProvider).pendingMutations()).length;
+  if (!context.mounted) return false;
+  final l10n = context.l10n;
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(l10n.disconnectConfirmTitle),
+      content: Text(
+        [
+          l10n.disconnectConfirmBody,
+          if (unsent > 0) l10n.disconnectConfirmUnsent(unsent),
+        ].join('\n\n'),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(l10n.cancel),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: Text(l10n.disconnect),
+        ),
+      ],
+    ),
+  );
+  return confirmed ?? false;
 }

@@ -133,6 +133,7 @@ class PodpineAudioHandler extends BaseAudioHandler with SeekHandler {
     final newQueue = List<MediaItem>.unmodifiable(queue);
     this.queue.add(newQueue);
     if (newQueue.isEmpty) {
+      _loadedQueue = newQueue;
       await _player.stop();
       await _player.clearAudioSources();
       mediaItem.add(null);
@@ -140,20 +141,22 @@ class PodpineAudioHandler extends BaseAudioHandler with SeekHandler {
       return;
     }
 
-    final sources = newQueue
-        .map((item) {
-          final audioUrl = item.extras?[audioUrlExtra] as String? ?? '';
-          final uri = Uri.tryParse(audioUrl);
-          if (uri == null || !uri.hasScheme) {
-            throw ArgumentError.value(
-              audioUrl,
-              audioUrlExtra,
-              'Invalid audio URL',
-            );
-          }
-          return AudioSource.uri(uri, tag: item);
-        })
-        .toList(growable: false);
+    final previousQueue = _loadedQueue;
+    _loadedQueue = newQueue;
+    final activeId = activeItem?.id;
+    if (activeId != null &&
+        _player.audioSources.length == previousQueue.length &&
+        canEditInPlace(previousQueue, newQueue, activeId)) {
+      try {
+        await _editInPlace(previousQueue, newQueue);
+        _broadcastState(_player.playbackEvent);
+        return;
+      } catch (error) {
+        _audioTrace('editInPlace failed: $error; rebuilding');
+      }
+    }
+
+    final sources = newQueue.map(_sourceFor).toList(growable: false);
     final preservedIndex = activeItem == null
         ? -1
         : newQueue.indexWhere((item) => item.id == activeItem.id);
@@ -175,6 +178,97 @@ class PodpineAudioHandler extends BaseAudioHandler with SeekHandler {
       mediaItem.add(null);
     }
     _broadcastState(_player.playbackEvent);
+  }
+
+  /// The queue as loaded into the player, for in-place edits.
+  List<MediaItem> _loadedQueue = const <MediaItem>[];
+
+  static AudioSource _sourceFor(MediaItem item) {
+    final audioUrl = item.extras?[audioUrlExtra] as String? ?? '';
+    final uri = Uri.tryParse(audioUrl);
+    if (uri == null || !uri.hasScheme) {
+      throw ArgumentError.value(audioUrl, audioUrlExtra, 'Invalid audio URL');
+    }
+    return AudioSource.uri(uri, tag: item);
+  }
+
+  /// Whether [next] can be reached from [previous] by adding, removing and
+  /// moving items, leaving the playing item's source alone. Rebuilding every
+  /// source instead interrupts playback, and on Android drops the media
+  /// notification while paused.
+  @visibleForTesting
+  static bool canEditInPlace(
+    List<MediaItem> previous,
+    List<MediaItem> next,
+    String activeId,
+  ) {
+    if (previous.isEmpty) return false;
+    final previousUrls = <String, String?>{};
+    for (final item in previous) {
+      if (previousUrls.containsKey(item.id)) return false;
+      previousUrls[item.id] = item.extras?[audioUrlExtra] as String?;
+    }
+    final nextIds = <String>{};
+    for (final item in next) {
+      if (!nextIds.add(item.id)) return false;
+      if (previousUrls.containsKey(item.id) &&
+          previousUrls[item.id] != item.extras?[audioUrlExtra]) {
+        return false; // A download finished or the URL changed.
+      }
+    }
+    return previousUrls.containsKey(activeId) && nextIds.contains(activeId);
+  }
+
+  Future<void> _editInPlace(
+    List<MediaItem> previous,
+    List<MediaItem> next,
+  ) async {
+    final byId = {for (final item in next) item.id: item};
+    for (final edit in planQueueEdits(
+      [for (final item in previous) item.id],
+      [for (final item in next) item.id],
+    )) {
+      switch (edit) {
+        case QueueRemove(:final index):
+          await _player.removeAudioSourceAt(index);
+        case QueueMove(:final from, :final to):
+          await _player.moveAudioSource(from, to);
+        case QueueInsert(:final index, :final id):
+          await _player.insertAudioSource(index, _sourceFor(byId[id]!));
+      }
+    }
+    _audioTrace('queueEditedInPlace index=${_player.currentIndex}');
+  }
+
+  /// The removals, moves and inserts, applied in order, that turn the
+  /// [previous] ids into the [next] ones.
+  @visibleForTesting
+  static List<QueueEdit> planQueueEdits(
+    List<String> previous,
+    List<String> next,
+  ) {
+    final edits = <QueueEdit>[];
+    final working = List<String>.of(previous);
+    final nextIds = next.toSet();
+    for (var index = working.length - 1; index >= 0; index--) {
+      if (!nextIds.contains(working[index])) {
+        edits.add(QueueRemove(index));
+        working.removeAt(index);
+      }
+    }
+    for (var target = 0; target < next.length; target++) {
+      final id = next[target];
+      if (target < working.length && working[target] == id) continue;
+      final from = working.indexOf(id);
+      if (from >= 0) {
+        edits.add(QueueMove(from, target));
+        working.insert(target, working.removeAt(from));
+      } else {
+        edits.add(QueueInsert(target, id));
+        working.insert(target, id);
+      }
+    }
+    return edits;
   }
 
   @override
@@ -487,4 +581,32 @@ class PodpineAudioHandler extends BaseAudioHandler with SeekHandler {
 
 void _audioTrace(String message) {
   if (kDebugMode) debugPrint('[PodpinePlayback][audio] $message');
+}
+
+/// One step of an in-place queue edit; see [PodpineAudioHandler.planQueueEdits].
+sealed class QueueEdit {
+  const QueueEdit();
+}
+
+class QueueRemove extends QueueEdit {
+  const QueueRemove(this.index);
+  final int index;
+  @override
+  String toString() => 'remove $index';
+}
+
+class QueueMove extends QueueEdit {
+  const QueueMove(this.from, this.to);
+  final int from;
+  final int to;
+  @override
+  String toString() => 'move $from>$to';
+}
+
+class QueueInsert extends QueueEdit {
+  const QueueInsert(this.index, this.id);
+  final int index;
+  final String id;
+  @override
+  String toString() => 'insert $id@$index';
 }

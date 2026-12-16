@@ -358,6 +358,30 @@ abstract class AppLocalizations {
   /// **'Disconnect server'**
   String get disconnectServer;
 
+  /// No description provided for @disconnectConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect from this server?'**
+  String get disconnectConfirmTitle;
+
+  /// No description provided for @disconnectConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your library, queue and downloads are removed from this device. They stay on the server.'**
+  String get disconnectConfirmBody;
+
+  /// No description provided for @disconnectConfirmUnsent.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 change has not reached the server yet and will be lost.} other{{count} changes have not reached the server yet and will be lost.}}'**
+  String disconnectConfirmUnsent(int count);
+
+  /// No description provided for @disconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect'**
+  String get disconnect;
+
   /// No description provided for @goodListening.
   ///
   /// In en, this message translates to:

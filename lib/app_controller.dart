@@ -62,16 +62,19 @@ class AppController extends ChangeNotifier {
           apiKey: stored.apiKey,
         );
         connected = true;
-        await _resolveUserIdentity();
-        await refresh(silent: true);
       }
     } catch (_) {
       // Cached content remains available even when secure storage or the
       // self-hosted server is temporarily unavailable.
     } finally {
+      // Show the saved library at once; the refresh runs behind it. (It
+      // used to wait on the server here: up to 15 s of splash offline.)
       initialized = true;
       notifyListeners();
     }
+    // A user id that changed on the server surfaces as a 403, which the
+    // refresh resolves itself.
+    if (connected && !demoMode) unawaited(refresh(silent: true));
   }
 
   Future<void> connect(String rawServerUrl, String apiKey) async {
@@ -131,6 +134,14 @@ class AppController extends ChangeNotifier {
     }
   }
 
+  /// Pull-to-refresh and retry buttons. A failure is shown through [error];
+  /// it is not rethrown, so it doesn't reach the zone handler and Sentry.
+  Future<void> refreshFromUser() async {
+    try {
+      await refresh();
+    } catch (_) {}
+  }
+
   Future<void> refresh({
     bool silent = false,
     bool forceMutationRetry = false,
@@ -170,6 +181,8 @@ class AppController extends ChangeNotifier {
       ).refresh(forceMutationRetry: forceMutationRetry);
       lastSyncedAt = DateTime.now();
       authRejected = false;
+      // Clears "Offline — showing saved library" after a silent refresh too.
+      error = null;
     } catch (exception) {
       if (exception is SyncAuthRejectedException ||
           (exception is PinepodsException && exception.statusCode == 401)) {
@@ -395,6 +408,10 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> setCompleted(EpisodeRecord episode, bool completed) async {
+    // A played episode leaves Up next (the player keeps the one playing).
+    if (completed && (await database.queueEpisodeIds()).contains(episode.id)) {
+      unawaited(removeFromQueue(episode));
+    }
     final occurredAt = DateTime.now().toUtc();
     final deviceId = await _playbackDeviceId();
     final event = PlaybackSyncEvent(
@@ -475,15 +492,28 @@ class AppController extends ChangeNotifier {
       mediaIdentity: event.mediaIdentity,
     );
     if (backend != null && userId != null && episode.id > 0) {
-      try {
-        await _sendPlaybackEvent(event);
-        await database.acknowledgePlaybackEvent(event);
-        await database.supersedeMutations(episode.id, const {'position'});
-      } catch (_) {
-        await _enqueueMutation('position', episode.id, event.toPayload());
-      }
+      // Saved locally above; the server copy follows without holding up
+      // play, pause or a seek. Sends go one at a time, in order, so a slow
+      // failure cannot queue an older position after a newer one landed.
+      final send = _positionSends.then((_) async {
+        try {
+          await _sendPlaybackEvent(event);
+          await database.acknowledgePlaybackEvent(event);
+          await database.supersedeMutations(episode.id, const {'position'});
+        } catch (_) {
+          await _enqueueMutation('position', episode.id, event.toPayload());
+        }
+      });
+      _positionSends = send.catchError((_) {});
     }
   }
+
+  Future<void> _positionSends = Future<void>.value();
+
+  /// Completes when every position sent so far has reached the server or
+  /// the outbox.
+  @visibleForTesting
+  Future<void> get positionSendsSettled => _positionSends;
 
   /// Whether the Playlists section has anything to show.
   bool get supportsPlaylists => demoMode || backend is PlaylistBackend;
@@ -605,7 +635,12 @@ class AppController extends ChangeNotifier {
   Future<void> addToQueue(EpisodeRecord episode, {bool next = false}) async {
     final baseOrder = await database.queueEpisodeIds();
     final afterEpisodeId = next ? activeEpisodeId?.call() : null;
-    await database.addToQueue(episode.id, afterEpisodeId: afterEpisodeId);
+    // "Play next" with nothing playing goes to the front, not the end.
+    await database.addToQueue(
+      episode.id,
+      afterEpisodeId: afterEpisodeId,
+      front: next && afterEpisodeId == null,
+    );
     final order = await database.queueEpisodeIds();
     if (episode.id <= 0) return;
     await _submitQueueOperation(

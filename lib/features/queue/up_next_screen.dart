@@ -15,7 +15,7 @@ class UpNextScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => RefreshIndicator(
-    onRefresh: () => ref.read(appControllerProvider).refresh(),
+    onRefresh: () => ref.read(appControllerProvider).refreshFromUser(),
     child: const QueueScreen(
       showTitle: false,
       header: _NowPlaying(),

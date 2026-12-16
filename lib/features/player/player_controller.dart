@@ -63,6 +63,13 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
   bool _demoPlayback = false;
   bool _selectingEpisode = false;
 
+  /// Bumped by each [playEpisode]; an older call still loading stops when a
+  /// newer one starts, instead of finishing over it.
+  int _playGeneration = 0;
+
+  /// A queue change that arrived while an episode was loading.
+  List<EpisodeRecord>? _deferredQueue;
+
   /// The episode was put back at launch and is not loaded into the audio
   /// handler yet; the first play loads it at [position].
   bool _needsLoad = false;
@@ -132,13 +139,21 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
       current != null &&
       _podcastOverrides[current!.podcastId]?.skipSilence != null;
 
+  /// Plays [episode]; never pauses. A Play button or a chapter tap on the
+  /// episode already playing keeps it playing (only [toggle] pauses).
   Future<void> playEpisode(EpisodeRecord episode) async {
-    if (current?.id == episode.id && !_needsLoad) return toggle();
+    if (current?.id == episode.id && !_needsLoad) {
+      if (!isPlaying) await toggle();
+      return;
+    }
 
+    final generation = ++_playGeneration;
+    bool superseded() => generation != _playGeneration;
     await _settingsReady;
     _needsLoad = false;
     await _persist();
     final storedEpisode = await database.episodeById(episode.id);
+    if (superseded()) return;
     _playbackTrace(
       'playEpisode id=${episode.id} uiPosition=${episode.positionSeconds}s '
       'databasePosition=${storedEpisode?.positionSeconds}s '
@@ -151,11 +166,14 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     // The stored row is fresher than a copy a screen or this controller may
     // still hold: a sync may have brought progress from another device, and
     // a seek made while the episode was restored is written there too.
-    final resumePosition = Duration(
-      seconds: storedEpisode == null || storedEpisode.completed
-          ? episode.positionSeconds
-          : storedEpisode.positionSeconds,
-    );
+    final finished =
+        (storedEpisode?.completed ?? episode.completed) ||
+        _nearEnd(storedEpisode ?? episode);
+    // A finished episode plays again from the start, rather than from its
+    // last second, where it would end at once.
+    final resumePosition = finished
+        ? Duration.zero
+        : Duration(seconds: (storedEpisode ?? episode).positionSeconds);
     position = resumePosition;
     _pendingResume = resumePosition > const Duration(seconds: 10)
         ? resumePosition
@@ -173,6 +191,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     } catch (_) {
       // Playback matters more than the queue order.
     }
+    if (superseded()) return;
 
     if (episode.audioUrl.trim().isEmpty) {
       _demoPlayback = true;
@@ -206,11 +225,13 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
         'resume=${resumePosition.inSeconds}s queueSize=${queue.length}',
       );
 
+      if (superseded()) return;
       await _handler.updateQueue(queue);
       _playbackQueueIds = playableQueue
           .map((episode) => episode.id)
           .toList(growable: false);
       _playbackQueueAudioUrls = _audioUrls(queue);
+      if (superseded()) return;
       await _handler.skipToQueueItem(activeIndex);
       // `updateQueue` deliberately avoids preloading network media. Prepare
       // the selected source before seeking: on Android, an idle ExoPlayer can
@@ -219,6 +240,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
       // Queue selection briefly reports its initial position (zero) through
       // the playback-state stream. Keep the persisted resume point captured
       // above so that transient state cannot change the requested seek.
+      if (superseded()) return;
       await _handler.seek(resumePosition);
       _playbackTrace(
         'seekSent id=${episode.id} requested=${resumePosition.inSeconds}s '
@@ -229,16 +251,24 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
       isPlaying = true;
       unawaited(_playGuarded());
     } catch (_) {
-      isPlaying = false;
-      error = 'This episode could not be played.';
-      errorCanRetry = true;
-    } finally {
-      _selectingEpisode = false;
-      loading = false;
-      if (_downloadSourceRefreshPending) {
-        _refreshPlaybackSourcesWhenReady();
+      if (!superseded()) {
+        isPlaying = false;
+        error = 'This episode could not be played.';
+        errorCanRetry = true;
       }
-      notifyListeners();
+    } finally {
+      // A newer call owns the loading state now.
+      if (!superseded()) {
+        _selectingEpisode = false;
+        loading = false;
+        if (_downloadSourceRefreshPending) {
+          _refreshPlaybackSourcesWhenReady();
+        }
+        final deferred = _deferredQueue;
+        _deferredQueue = null;
+        if (deferred != null) unawaited(syncQueue(deferred));
+        notifyListeners();
+      }
     }
   }
 
@@ -296,6 +326,10 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
       }
     }
   }
+
+  static bool _nearEnd(EpisodeRecord episode) =>
+      episode.durationSeconds > 0 &&
+      episode.positionSeconds >= episode.durationSeconds - 30;
 
   Future<void> seek(Duration target) async {
     final end = duration;
@@ -527,7 +561,12 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> syncQueue(List<EpisodeRecord> storedQueue) async {
     final active = current;
-    if (active == null || _demoPlayback || _selectingEpisode || loading) return;
+    if (active == null || _demoPlayback) return;
+    if (_selectingEpisode || loading) {
+      // Applied once the episode has loaded, rather than dropped.
+      _deferredQueue = storedQueue;
+      return;
+    }
     await _syncPlaybackQueue(storedQueue, active);
   }
 

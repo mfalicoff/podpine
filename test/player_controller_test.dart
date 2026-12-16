@@ -296,6 +296,86 @@ void main() {
     },
   );
 
+  test('Play on the episode already playing keeps it playing', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    final handler = _RecordingAudioHandler();
+    final episode = _episode(1, title: 'Playing');
+    await database.into(database.podcastRows).insert(_podcast);
+    await database.into(database.episodeRows).insert(episode);
+    final controller = PlayerController(
+      database,
+      handler,
+      (_, _) async {},
+      (_, _) async {},
+    );
+    addTearDown(() {
+      controller.dispose();
+      return database.close();
+    });
+    await controller.playEpisode(episode);
+    expect(controller.isPlaying, isTrue);
+
+    await controller.playEpisode(episode);
+
+    expect(controller.isPlaying, isTrue);
+  });
+
+  test('a finished episode plays again from the start', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    final handler = _RecordingAudioHandler();
+    final episode = _episode(
+      1,
+      title: 'Done',
+    ).copyWith(durationSeconds: 3600, positionSeconds: 3590);
+    await database.into(database.podcastRows).insert(_podcast);
+    await database.into(database.episodeRows).insert(episode);
+    final controller = PlayerController(
+      database,
+      handler,
+      (_, _) async {},
+      (_, _) async {},
+    );
+    addTearDown(() {
+      controller.dispose();
+      return database.close();
+    });
+
+    await controller.playEpisode(episode);
+
+    expect(handler.seeks.last, Duration.zero);
+    expect(controller.position, Duration.zero);
+  });
+
+  test('a second play while the first is loading wins', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    final handler = _RecordingAudioHandler();
+    final first = _episode(1, title: 'First');
+    final second = _episode(2, title: 'Second');
+    await database.into(database.podcastRows).insert(_podcast);
+    await database.into(database.episodeRows).insert(first);
+    await database.into(database.episodeRows).insert(second);
+    final controller = PlayerController(
+      database,
+      handler,
+      (_, _) async {},
+      (_, _) async {},
+    );
+    addTearDown(() {
+      controller.dispose();
+      return database.close();
+    });
+
+    await Future.wait([
+      controller.playEpisode(first),
+      controller.playEpisode(second),
+    ]);
+
+    expect(controller.current?.id, 2);
+    expect(controller.loading, isFalse);
+    expect(controller.isPlaying, isTrue);
+    expect(handler.receivedQueue.first.id, 'podpine:episode:2');
+  });
+
   test(
     'resuming a paused episode picks up progress synced meanwhile',
     () async {

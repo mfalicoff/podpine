@@ -30,7 +30,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     final unread = ref.watch(inboxUnreadCountProvider).valueOrNull ?? 0;
     return SafeArea(
       child: RefreshIndicator(
-        onRefresh: app.refresh,
+        onRefresh: app.refreshFromUser,
         child: CustomScrollView(
           slivers: [
             SliverToBoxAdapter(

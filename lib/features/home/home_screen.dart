@@ -25,7 +25,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final app = ref.watch(appControllerProvider);
     return SafeArea(
       child: RefreshIndicator(
-        onRefresh: () => app.refresh(),
+        onRefresh: app.refreshFromUser,
         child: CustomScrollView(
           slivers: [
             ...episodes.when(
@@ -84,7 +84,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   icon: const Icon(Icons.checklist_rounded),
                 ),
               TextButton.icon(
-                onPressed: () => ref.read(appControllerProvider).refresh(),
+                onPressed: () =>
+                    ref.read(appControllerProvider).refreshFromUser(),
                 icon: const Icon(Icons.refresh_rounded, size: 18),
                 label: Text(context.l10n.refresh),
               ),

@@ -29,6 +29,35 @@ void main() {
     expect(await database.pendingMutations(), isEmpty);
   });
 
+  test('play next with nothing playing goes to the front', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    await _seed(database);
+    final controller = AppController(
+      database,
+      const CredentialStore(FlutterSecureStorage()),
+    );
+
+    await controller.addToQueue(_episode(3), next: true);
+
+    expect(await database.queueEpisodeIds(), [3, 1, 2]);
+  });
+
+  test('a played episode leaves the queue', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    await _seed(database);
+    final controller = AppController(
+      database,
+      const CredentialStore(FlutterSecureStorage()),
+    );
+
+    await controller.setCompleted(_episode(1), true);
+    await pumpEventQueue();
+
+    expect(await database.queueEpisodeIds(), [2]);
+  });
+
   test('starting a queued episode moves it to the top on the server', () async {
     final database = AppDatabase(NativeDatabase.memory());
     addTearDown(database.close);
