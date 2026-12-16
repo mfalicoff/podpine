@@ -40,4 +40,27 @@ class AppPreferences extends ChangeNotifier {
       // The in-memory choice still applies for this session.
     }
   }
+
+  static String _podcastFilterKey(int podcastId) =>
+      'podcast.$podcastId.episode_filter';
+
+  /// The episode filter last chosen on a podcast's page, by name.
+  Future<String?> podcastEpisodeFilter(int podcastId) async {
+    try {
+      return (await _preferences).getString(_podcastFilterKey(podcastId));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> setPodcastEpisodeFilter(int podcastId, String filter) async {
+    try {
+      await (await _preferences).setString(
+        _podcastFilterKey(podcastId),
+        filter,
+      );
+    } catch (_) {
+      // The filter still applies while the page is open.
+    }
+  }
 }

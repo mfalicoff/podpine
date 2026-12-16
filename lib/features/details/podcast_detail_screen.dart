@@ -33,12 +33,32 @@ class _PodcastDetailScreenState extends ConsumerState<PodcastDetailScreen> {
   bool _refreshing = false;
   bool _changingSubscription = false;
   String? _error;
+  PodcastEpisodeFilter _filter = PodcastEpisodeFilter.all;
   final _selection = MultiSelectionController();
 
   @override
   void initState() {
     super.initState();
     _load();
+    _loadFilter();
+  }
+
+  Future<void> _loadFilter() async {
+    final id = widget.podcast.id;
+    if (id == 0) return;
+    final stored = await ref
+        .read(appPreferencesProvider)
+        .podcastEpisodeFilter(id);
+    if (!mounted || stored == null) return;
+    setState(() => _filter = PodcastEpisodeFilter.parse(stored));
+  }
+
+  void _setFilter(PodcastEpisodeFilter filter) {
+    setState(() => _filter = filter);
+    final id = (_bundle?.podcast ?? widget.podcast).id;
+    if (id != 0) {
+      ref.read(appPreferencesProvider).setPodcastEpisodeFilter(id, filter.name);
+    }
   }
 
   Future<void> _load() async {
@@ -129,6 +149,14 @@ class _PodcastDetailScreenState extends ConsumerState<PodcastDetailScreen> {
             .whereType<EpisodeRecord>()
             .toList(growable: false) ??
         const <EpisodeRecord>[];
+    final visibleEpisodes =
+        bundle?.episodes
+            .where(
+              (episode) =>
+                  _filter.matches(episode, bundle.localEpisodes[episode.id]),
+            )
+            .toList(growable: false) ??
+        const <RemoteEpisode>[];
     _selection.retain(localEpisodes.map((episode) => episode.id));
     return Scaffold(
       appBar: AppBar(
@@ -228,6 +256,24 @@ class _PodcastDetailScreenState extends ConsumerState<PodcastDetailScreen> {
                           )
                         : null,
                   ),
+                  if (bundle.episodes.isNotEmpty)
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+                      child: Row(
+                        children: [
+                          for (final filter in PodcastEpisodeFilter.values)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: FilterChip(
+                                label: Text(filter.label(context)),
+                                selected: _filter == filter,
+                                onSelected: (_) => _setFilter(filter),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                   if (_selection.isActive) ...[
                     MultiSelectToolbar(
                       selectedCount: _selection.count,
@@ -252,8 +298,17 @@ class _PodcastDetailScreenState extends ConsumerState<PodcastDetailScreen> {
                         body: context.l10n.feedUpdating,
                       ),
                     )
+                  else if (visibleEpisodes.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 24),
+                      child: EmptyState(
+                        icon: Icons.filter_alt_off_outlined,
+                        title: context.l10n.noMatchingEpisodes,
+                        body: context.l10n.chooseAnotherFilter,
+                      ),
+                    )
                   else
-                    ...bundle.episodes.map(
+                    ...visibleEpisodes.map(
                       (episode) => _EpisodeCard(
                         episode: episode,
                         local: bundle.localEpisodes[episode.id],
@@ -806,4 +861,39 @@ class _Notice extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// Episode filters on a podcast's page, remembered per podcast.
+enum PodcastEpisodeFilter {
+  all,
+  unplayed,
+  inProgress,
+  played,
+  downloaded;
+
+  static PodcastEpisodeFilter parse(String? value) => values.firstWhere(
+    (filter) => filter.name == value,
+    orElse: () => PodcastEpisodeFilter.all,
+  );
+
+  String label(BuildContext context) => switch (this) {
+    all => context.l10n.filterAll,
+    unplayed => context.l10n.filterUnplayed,
+    inProgress => context.l10n.inProgress,
+    played => context.l10n.filterPlayed,
+    downloaded => context.l10n.filterDownloaded,
+  };
+
+  /// Local state, when cached, is fresher than the server's copy.
+  bool matches(RemoteEpisode episode, EpisodeRecord? local) {
+    final completed = local?.completed ?? episode.completed;
+    final position = local?.positionSeconds ?? episode.positionSeconds;
+    return switch (this) {
+      all => true,
+      unplayed => !completed,
+      inProgress => !completed && position > 0,
+      played => completed,
+      downloaded => local?.downloaded ?? episode.downloaded,
+    };
+  }
 }
