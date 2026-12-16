@@ -31,15 +31,18 @@ class PlayerBar extends ConsumerWidget {
       child: Material(
         color: tokens.panel,
         child: InkWell(
-          onTap: () => showModalBottomSheet<void>(
-            context: context,
-            isScrollControlled: true,
-            backgroundColor: Theme.of(context).colorScheme.surface,
-            requestFocus: true,
-            sheetAnimationStyle: MediaQuery.of(context).disableAnimations
-                ? AnimationStyle.noAnimation
-                : null,
-            builder: (_) => const _FullPlayer(),
+          onTap: () => Navigator.of(context).push(
+            MediaQuery.of(context).disableAnimations
+                ? PageRouteBuilder<void>(
+                    fullscreenDialog: true,
+                    transitionDuration: Duration.zero,
+                    reverseTransitionDuration: Duration.zero,
+                    pageBuilder: (_, _, _) => const _FullPlayerPage(),
+                  )
+                : MaterialPageRoute<void>(
+                    fullscreenDialog: true,
+                    builder: (_) => const _FullPlayerPage(),
+                  ),
           ),
           child: Column(
             children: [
@@ -204,6 +207,29 @@ class _PlaybackError extends StatelessWidget {
   );
 }
 
+/// The full player, opened from the mini player as its own screen.
+class _FullPlayerPage extends ConsumerWidget {
+  const _FullPlayerPage();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Close the page if playback ends and nothing is current any more.
+    final hasEpisode = ref.watch(
+      playerControllerProvider.select((player) => player.current != null),
+    );
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+          onPressed: () => Navigator.of(context).maybePop(),
+          icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 30),
+        ),
+      ),
+      body: hasEpisode ? const _FullPlayer() : const SizedBox.shrink(),
+    );
+  }
+}
+
 class _FullPlayer extends ConsumerWidget {
   const _FullPlayer();
 
@@ -235,13 +261,11 @@ class _FullPlayer extends ConsumerWidget {
     final covers = PodpineTheme.roomForCovers(context);
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 26),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 26),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(child: Container(width: 40, height: 3, color: tokens.rule)),
-            const SizedBox(height: 22),
             Text(
               episode.podcastTitle.toUpperCase(),
               style: tokens.mono(
