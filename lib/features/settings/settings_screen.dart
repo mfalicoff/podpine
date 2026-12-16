@@ -6,6 +6,7 @@ import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../providers.dart';
 import '../developer/background_sync_status_screen.dart';
+import 'api_key_dialog.dart';
 import '../downloads/download_settings_screen.dart';
 import '../downloads/download_storage_screen.dart';
 import '../shared/artwork.dart';
@@ -42,6 +43,11 @@ class SettingsScreen extends ConsumerWidget {
             label: app.demoMode ? l10n.demoServer : l10n.server,
             value: app.demoMode ? null : (app.serverUrl ?? 'Pinepods'),
           ),
+          if (!app.demoMode)
+            _Row(
+              label: l10n.updateApiKey,
+              onTap: () => showApiKeyDialog(context),
+            ),
           _Row(
             label: app.demoMode ? l10n.leaveDemo : l10n.disconnectServer,
             color: tokens.danger,

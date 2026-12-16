@@ -296,6 +296,62 @@ void main() {
     },
   );
 
+  test('a seek from the lock screen is saved as a seek', () async {
+    PlayerController.ownSeekWindow = Duration.zero;
+    addTearDown(
+      () => PlayerController.ownSeekWindow = const Duration(seconds: 2),
+    );
+    final database = AppDatabase(NativeDatabase.memory());
+    final handler = _RecordingAudioHandler();
+    final episode = _episode(
+      1,
+      title: 'Long',
+    ).copyWith(durationSeconds: 3600, positionSeconds: 0);
+    await database.into(database.podcastRows).insert(_podcast);
+    await database.into(database.episodeRows).insert(episode);
+    final seeks = <int>[];
+    final controller = PlayerController(
+      database,
+      handler,
+      (_, _) async {},
+      (_, _) async {},
+      recordSeek: (_, position) async => seeks.add(position.inSeconds),
+    );
+    addTearDown(() {
+      controller.dispose();
+      return database.close();
+    });
+    await controller.playEpisode(episode);
+    handler.playbackState.add(
+      handler.playbackState.value.copyWith(
+        queueIndex: 0,
+        processingState: AudioProcessingState.ready,
+        playing: true,
+        updatePosition: const Duration(minutes: 30),
+        speed: 1,
+      ),
+    );
+    await pumpEventQueue();
+    // Steady playback is not a seek.
+    handler.playbackState.add(
+      handler.playbackState.value.copyWith(
+        updatePosition: const Duration(minutes: 30),
+      ),
+    );
+    await pumpEventQueue();
+    seeks.clear();
+
+    // The listener drags the lock-screen scrubber back ten minutes.
+    handler.playbackState.add(
+      handler.playbackState.value.copyWith(
+        updatePosition: const Duration(minutes: 20),
+      ),
+    );
+    await pumpEventQueue();
+
+    expect(seeks, [1200]);
+  });
+
   test('Play on the episode already playing keeps it playing', () async {
     final database = AppDatabase(NativeDatabase.memory());
     final handler = _RecordingAudioHandler();

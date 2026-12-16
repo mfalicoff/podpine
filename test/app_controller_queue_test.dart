@@ -58,6 +58,51 @@ void main() {
     expect(await database.queueEpisodeIds(), [2]);
   });
 
+  test('queueing many episodes is one bulk add', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    await _seed(database);
+    final backend = _BulkQueueBackend([1, 2]);
+    final controller =
+        AppController(database, const CredentialStore(FlutterSecureStorage()))
+          ..backend = backend
+          ..userId = 7;
+
+    await controller.addManyToQueue([_episode(3), _episode(4), _episode(5)]);
+
+    expect(backend.calls, ['get', 'addMany:3,4,5']);
+    expect(backend.serverOrder, [1, 2, 3, 4, 5]);
+    expect(await database.pendingMutations(), isEmpty);
+
+    backend.calls.clear();
+    await controller.removeManyFromQueue([_episode(2), _episode(4)]);
+    expect(await database.queueEpisodeIds(), [1, 3, 5]);
+    expect(backend.serverOrder, [1, 3, 5]);
+  });
+
+  test('marking many played is one request', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    await _seed(database);
+    final backend = _BulkQueueBackend([1, 2]);
+    final controller =
+        AppController(database, const CredentialStore(FlutterSecureStorage()))
+          ..backend = backend
+          ..userId = 7;
+
+    await controller.setCompletedMany([
+      _episode(3),
+      _episode(4),
+      _episode(5),
+    ], true);
+
+    expect(backend.calls, ['completeMany:3,4,5']);
+    for (final id in [3, 4, 5]) {
+      expect((await database.episodeById(id))!.completed, isTrue);
+    }
+    expect(await database.pendingMutations(), isEmpty);
+  });
+
   test('starting a queued episode moves it to the top on the server', () async {
     final database = AppDatabase(NativeDatabase.memory());
     addTearDown(database.close);
@@ -147,7 +192,13 @@ void main() {
 
 Future<void> _seed(AppDatabase database) async {
   await database.into(database.podcastRows).insert(_podcast);
-  for (final episode in [_episode(1), _episode(2), _episode(3)]) {
+  for (final episode in [
+    _episode(1),
+    _episode(2),
+    _episode(3),
+    _episode(4),
+    _episode(5),
+  ]) {
     await database.into(database.episodeRows).insert(episode);
   }
   await database.addToQueue(1);
@@ -293,3 +344,22 @@ RemoteEpisode _remoteEpisode(int id, int position) => RemoteEpisode(
   isYoutube: false,
   queuePosition: position,
 );
+
+class _BulkQueueBackend extends _QueueBackend implements BulkEpisodeBackend {
+  _BulkQueueBackend(super.serverOrder);
+
+  @override
+  Future<void> addManyToQueue(int userId, List<int> episodeIds) async {
+    calls.add('addMany:${episodeIds.join(',')}');
+    for (final id in episodeIds) {
+      serverOrder
+        ..remove(id)
+        ..add(id);
+    }
+  }
+
+  @override
+  Future<void> markCompletedMany(int userId, List<int> episodeIds) async {
+    calls.add('completeMany:${episodeIds.join(',')}');
+  }
+}

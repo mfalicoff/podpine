@@ -15,6 +15,7 @@ import '../playlists/playlists_screen.dart';
 import '../player/player_bar.dart';
 import '../queue/up_next_screen.dart';
 import '../search/search_screen.dart';
+import '../settings/api_key_dialog.dart';
 import '../settings/settings_screen.dart';
 
 /// Direction A shell: three typeset sections across the top, and a black
@@ -148,9 +149,20 @@ class _Sections extends ConsumerWidget {
                 _Column(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                    child: Text(
-                      app.error!,
-                      style: tokens.mono(color: tokens.danger),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            app.error!,
+                            style: tokens.mono(color: tokens.danger),
+                          ),
+                        ),
+                        if (app.authRejected)
+                          TextButton(
+                            onPressed: () => showApiKeyDialog(context),
+                            child: Text(context.l10n.updateApiKey),
+                          ),
+                      ],
                     ),
                   ),
                 ),

@@ -467,6 +467,7 @@ class PodpineAudioHandler extends BaseAudioHandler with SeekHandler {
         event.processingState == ProcessingState.completed &&
         _lastProcessingState != ProcessingState.completed;
     _lastProcessingState = event.processingState;
+    if (enteredCompleted) _sleepIfAtEpisodeEnd();
     if (enteredCompleted &&
         reachedEnd(event.updatePosition, event.duration ?? _player.duration)) {
       _emitCompletion(event.currentIndex);
@@ -508,6 +509,8 @@ class PodpineAudioHandler extends BaseAudioHandler with SeekHandler {
 
   void _onPositionDiscontinuity(PositionDiscontinuity discontinuity) {
     if (discontinuity.reason != PositionDiscontinuityReason.autoAdvance) return;
+    // The previous item played to its end, whatever its known length.
+    _sleepIfAtEpisodeEnd();
     final previous = discontinuity.previousEvent;
     // The event is a snapshot from when it was sent; playback has moved on.
     final elapsed = DateTime.now().difference(previous.updateTime);
@@ -533,6 +536,12 @@ class PodpineAudioHandler extends BaseAudioHandler with SeekHandler {
       'eventId': '$_queueGeneration:$index',
       episodeIdExtra: episodeIdForMediaItem(items[index]),
     });
+  }
+
+  /// "Sleep at end of episode": an item just ended by playing out. Not tied
+  /// to the completion event, which needs a known length and fires once per
+  /// item, so an episode listened to again would play on.
+  void _sleepIfAtEpisodeEnd() {
     if (_sleepAtEpisodeEnd) unawaited(_expireSleepTimer());
   }
 

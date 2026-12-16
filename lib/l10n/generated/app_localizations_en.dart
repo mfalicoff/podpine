@@ -258,6 +258,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get apiKeyRequired => 'Enter your API key.';
 
   @override
+  String get updateApiKey => 'Update API key';
+
+  @override
+  String get updateApiKeyBody =>
+      'Paste a new key from Pinepods settings. Changes waiting on this device are sent once the server accepts it.';
+
+  @override
+  String get save => 'Save';
+
+  @override
   String get connectSecurely => 'Connect securely';
 
   @override

@@ -22,7 +22,8 @@ class PinepodsBackend
         EpisodeDownloadBackend,
         QueueControlBackend,
         PlaylistBackend,
-        PlaybackEventBackend {
+        PlaybackEventBackend,
+        BulkEpisodeBackend {
   PinepodsBackend({
     required String serverUrl,
     required this.apiKey,
@@ -425,6 +426,54 @@ class PinepodsBackend
           event.episodeId,
           Duration(seconds: event.positionSeconds),
         );
+    }
+  }
+
+  @override
+  Future<void> markCompletedMany(int userId, List<int> episodeIds) => _bulk(
+    '/api/data/bulk_mark_episodes_completed',
+    userId,
+    episodeIds,
+    single: (id) => markCompleted(userId, id, true),
+  );
+
+  @override
+  Future<void> addManyToQueue(int userId, List<int> episodeIds) => _bulk(
+    '/api/data/bulk_queue_episodes',
+    userId,
+    episodeIds,
+    extra: const {'position': 'bottom'},
+    single: (id) => addToQueue(userId, id),
+  );
+
+  /// One request per kind (episodes, videos), in order. Servers without the
+  /// bulk endpoint get one request per episode.
+  Future<void> _bulk(
+    String path,
+    int userId,
+    List<int> localIds, {
+    Map<String, Object?> extra = const {},
+    required Future<void> Function(int localId) single,
+  }) async {
+    final groups = <bool, List<int>>{};
+    for (final localId in localIds) {
+      final episode = serverEpisode(localId);
+      groups.putIfAbsent(episode.youtube, () => []).add(episode.id);
+    }
+    for (final MapEntry(key: youtube, value: ids) in groups.entries) {
+      try {
+        await _post(path, {
+          'episode_ids': ids,
+          'user_id': userId,
+          'is_youtube': youtube,
+          ...extra,
+        });
+      } on PinepodsException catch (error) {
+        if (error.statusCode != 404 && error.statusCode != 405) rethrow;
+        for (final id in ids) {
+          await single(youtube ? youtubeIdOffset + id : id);
+        }
+      }
     }
   }
 

@@ -45,7 +45,11 @@ class _NowPlaying extends ConsumerWidget {
     final position = isCurrent
         ? player.position.inSeconds
         : episode.positionSeconds;
-    final total = episode.durationSeconds;
+    // The player's length for the media playing; feeds often round or
+    // omit it, which left the bar short of the end or empty.
+    final total = isCurrent && player.duration > Duration.zero
+        ? player.duration.inSeconds
+        : episode.durationSeconds;
     final progress = total == 0 ? 0.0 : (position / total).clamp(0.0, 1.0);
     final remaining = ((total - position) / 60).ceil();
     final active = isCurrent && player.isPlaying;

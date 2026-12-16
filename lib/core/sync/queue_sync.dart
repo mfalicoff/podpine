@@ -163,8 +163,13 @@ class QueueSyncCoordinator {
     }
 
     final currentSet = current.toSet();
-    for (final episodeId in target.where((id) => !currentSet.contains(id))) {
-      await backend.addToQueue(userId, episodeId);
+    final additions = target.where((id) => !currentSet.contains(id)).toList();
+    if (additions.length > 1 && backend is BulkEpisodeBackend) {
+      await (backend as BulkEpisodeBackend).addManyToQueue(userId, additions);
+    } else {
+      for (final episodeId in additions) {
+        await backend.addToQueue(userId, episodeId);
+      }
     }
 
     final remaining = current.where(targetSet.contains).toList()

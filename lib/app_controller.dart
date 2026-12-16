@@ -119,6 +119,15 @@ class AppController extends ChangeNotifier {
     }
   }
 
+  /// Replaces a rejected (or rotated) API key for the same server, keeping
+  /// the library and every unsent change, then sends them.
+  Future<void> updateApiKey(String apiKey) async {
+    final server = serverUrl;
+    if (server == null || demoMode) return;
+    await connect(server, apiKey);
+    await refresh(silent: true, forceMutationRetry: true);
+  }
+
   Future<void> enterDemo() async {
     busy = true;
     error = null;
@@ -412,6 +421,91 @@ class AppController extends ChangeNotifier {
     if (completed && (await database.queueEpisodeIds()).contains(episode.id)) {
       unawaited(removeFromQueue(episode));
     }
+    final event = await _setCompletedLocally(episode, completed);
+    if (backend != null && userId != null && episode.id > 0) {
+      try {
+        await _sendPlaybackEvent(event);
+        await database.supersedeMutations(episode.id, const {
+          'completed',
+          'position',
+        });
+      } catch (_) {
+        await _queueCompleted(event);
+        error =
+            'Saved offline. The change will sync when the server is available.';
+        notifyListeners();
+      }
+    }
+  }
+
+  /// Marks many episodes played with one request where the server has a
+  /// bulk endpoint; unplayed (which has none) goes one by one.
+  Future<void> setCompletedMany(
+    Iterable<EpisodeRecord> episodes,
+    bool completed,
+  ) async {
+    final list = episodes.toList();
+    if (!completed || list.length < 2) {
+      for (final episode in list) {
+        await setCompleted(episode, completed);
+      }
+      return;
+    }
+    final queued = (await database.queueEpisodeIds()).toSet();
+    final events = [
+      for (final episode in list) await _setCompletedLocally(episode, true),
+    ];
+    final leaving = list.where((episode) => queued.contains(episode.id));
+    if (leaving.isNotEmpty) unawaited(removeManyFromQueue(leaving));
+    final remote = events.where((event) => event.episodeId > 0).toList();
+    final currentBackend = backend;
+    if (remote.isEmpty || currentBackend == null || userId == null) return;
+    try {
+      if (currentBackend is! BulkEpisodeBackend) {
+        throw UnsupportedError('No bulk endpoint');
+      }
+      await (currentBackend as BulkEpisodeBackend).markCompletedMany(userId!, [
+        for (final event in remote) event.episodeId,
+      ]);
+      for (final event in remote) {
+        await database.supersedeMutations(event.episodeId, const {
+          'completed',
+          'position',
+        });
+      }
+    } catch (_) {
+      // Each change is kept and sent on its own later.
+      for (final event in remote) {
+        await _queueCompleted(event);
+      }
+      flushOutboxSoon();
+    }
+  }
+
+  Future<void> _queueCompleted(PlaybackSyncEvent event) => _enqueueMutation(
+    'completed',
+    event.episodeId,
+    {...event.toPayload(), 'value': event.completed},
+  );
+
+  /// Sends queued changes in the background (failures stay queued).
+  void flushOutboxSoon() {
+    final currentBackend = backend;
+    final currentUserId = userId;
+    if (currentBackend == null || currentUserId == null) return;
+    unawaited(
+      SyncEngine(
+        database,
+        currentBackend,
+        currentUserId,
+      ).flushPendingMutations(ignoreBackoff: true).catchError((_) {}),
+    );
+  }
+
+  Future<PlaybackSyncEvent> _setCompletedLocally(
+    EpisodeRecord episode,
+    bool completed,
+  ) async {
     final occurredAt = DateTime.now().toUtc();
     final deviceId = await _playbackDeviceId();
     final event = PlaybackSyncEvent(
@@ -439,23 +533,7 @@ class AppController extends ChangeNotifier {
           ? Duration(seconds: episode.positionSeconds)
           : null,
     );
-    if (backend != null && userId != null && episode.id > 0) {
-      try {
-        await _sendPlaybackEvent(event);
-        await database.supersedeMutations(episode.id, const {
-          'completed',
-          'position',
-        });
-      } catch (_) {
-        await _enqueueMutation('completed', episode.id, {
-          ...event.toPayload(),
-          'value': completed,
-        });
-        error =
-            'Saved offline. The change will sync when the server is available.';
-        notifyListeners();
-      }
-    }
+    return event;
   }
 
   Future<void> recordPosition(
@@ -662,6 +740,48 @@ class AppController extends ChangeNotifier {
       baseOrder: baseOrder,
       desiredOrder: await database.queueEpisodeIds(),
       offlineMessage: 'Queue changed offline.',
+    );
+  }
+
+  /// Adds many episodes, in order, as one queue change.
+  Future<void> addManyToQueue(Iterable<EpisodeRecord> episodes) async {
+    final baseOrder = await database.queueEpisodeIds();
+    final adding = episodes
+        .where((episode) => !baseOrder.contains(episode.id))
+        .toList();
+    if (adding.isEmpty) return;
+    for (final episode in adding) {
+      await database.addToQueue(episode.id);
+    }
+    await _submitQueueChange(baseOrder, 'Queue changed offline.');
+  }
+
+  /// Removes many episodes as one queue change.
+  Future<void> removeManyFromQueue(Iterable<EpisodeRecord> episodes) async {
+    final baseOrder = await database.queueEpisodeIds();
+    final removing = episodes
+        .where((episode) => baseOrder.contains(episode.id))
+        .toList();
+    if (removing.isEmpty) return;
+    for (final episode in removing) {
+      await database.removeFromQueue(episode.id);
+    }
+    await _submitQueueChange(baseOrder, 'Queue changed offline.');
+  }
+
+  /// Sends the local queue as the target order: the sync adds and removes
+  /// what differs (adds in one bulk request) and reorders once.
+  Future<void> _submitQueueChange(
+    List<int> baseOrder,
+    String offlineMessage,
+  ) async {
+    final desiredOrder = await database.queueEpisodeIds();
+    if (![...baseOrder, ...desiredOrder].any((id) => id > 0)) return;
+    await _submitQueueOperation(
+      type: 'queue_reorder',
+      baseOrder: baseOrder,
+      desiredOrder: desiredOrder,
+      offlineMessage: offlineMessage,
     );
   }
 

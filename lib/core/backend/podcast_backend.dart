@@ -217,6 +217,14 @@ abstract interface class EpisodeDownloadBackend {
   Future<void> setEpisodeDownloaded(int userId, int episodeId, bool downloaded);
 }
 
+/// Optional: one request for many episodes, where the server offers it.
+abstract interface class BulkEpisodeBackend {
+  Future<void> markCompletedMany(int userId, List<int> episodeIds);
+
+  /// Adds to the end of the queue, keeping the given order.
+  Future<void> addManyToQueue(int userId, List<int> episodeIds);
+}
+
 abstract interface class QueueReorderBackend {
   Future<void> reorderQueue(int userId, List<int> episodeIds);
 }

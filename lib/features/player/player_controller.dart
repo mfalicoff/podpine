@@ -241,7 +241,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
       // the playback-state stream. Keep the persisted resume point captured
       // above so that transient state cannot change the requested seek.
       if (superseded()) return;
-      await _handler.seek(resumePosition);
+      await _seekPlayer(resumePosition);
       _playbackTrace(
         'seekSent id=${episode.id} requested=${resumePosition.inSeconds}s '
         'controllerPosition=${position.inSeconds}s',
@@ -311,7 +311,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     );
     position = target;
     _lastPersistedSecond = target.inSeconds;
-    await _handler.seek(target);
+    await _seekPlayer(target);
   }
 
   Future<void> _playGuarded() async {
@@ -340,7 +340,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
         : target;
     position = bounded;
     _pendingResume = null;
-    if (!_demoPlayback && !_needsLoad) await _handler.seek(bounded);
+    if (!_demoPlayback && !_needsLoad) await _seekPlayer(bounded);
     final episode = current;
     final seekRecorder = recordSeek;
     if (episode != null && seekRecorder != null) {
@@ -473,9 +473,11 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
 
   void _onPlaybackState(PlaybackState state) {
     final wasPlaying = isPlaying;
+    final before = _playbackState;
     _playbackState = state;
     if (_demoPlayback || _needsLoad) return;
     if (!_describesCurrent(state)) return;
+    final externalSeek = _isExternalSeek(before, state);
     isPlaying =
         state.playing &&
         state.processingState != AudioProcessingState.completed;
@@ -496,9 +498,62 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
       error ??= 'This episode could not be played. Try again.';
       errorCanRetry = true;
     }
-    if (wasPlaying && !isPlaying) unawaited(_persist());
+    if (externalSeek) {
+      // A seek from the lock screen, notification, headset or car: save it
+      // as a seek, so a rewind is kept like one made in the app.
+      final episode = current!;
+      _lastPersistedSecond = position.inSeconds;
+      final recorder = recordSeek;
+      unawaited(
+        recorder != null
+            ? recorder(episode, position)
+            : _recordPosition(episode, position),
+      );
+    } else if (wasPlaying && !isPlaying) {
+      unawaited(_persist());
+    }
     notifyListeners();
   }
+
+  /// When the app last asked the player to seek; jumps soon after are its
+  /// own.
+  DateTime _lastOwnSeekAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  Future<void> _seekPlayer(Duration target) {
+    _lastOwnSeekAt = DateTime.now();
+    return _handler.seek(target);
+  }
+
+  /// Whether [next] jumped away from where [previous] said playback would be,
+  /// in the same item, without the app asking: a seek made outside the app.
+  bool _isExternalSeek(PlaybackState previous, PlaybackState next) {
+    if (current == null ||
+        _selectingEpisode ||
+        _pendingResume != null ||
+        previous.queueIndex != next.queueIndex ||
+        DateTime.now().difference(_lastOwnSeekAt) < ownSeekWindow) {
+      return false;
+    }
+    const steady = {AudioProcessingState.ready, AudioProcessingState.buffering};
+    if (!steady.contains(previous.processingState) ||
+        !steady.contains(next.processingState)) {
+      return false;
+    }
+    final elapsed = next.updateTime.difference(previous.updateTime);
+    final expected = previous.playing
+        ? previous.updatePosition + elapsed * previous.speed
+        : previous.updatePosition;
+    final jump = next.updatePosition - expected;
+    // Skipping silence runs ahead of the clock; only rewinds count then.
+    if (skipSilence != SkipSilenceStrength.off && jump > Duration.zero) {
+      return false;
+    }
+    return jump.abs() > _externalSeekThreshold;
+  }
+
+  @visibleForTesting
+  static Duration ownSeekWindow = const Duration(seconds: 2);
+  static const _externalSeekThreshold = Duration(seconds: 4);
 
   void _onMediaItem(MediaItem? item) {
     if (item == null || _demoPlayback) return;
@@ -556,7 +611,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     position = target;
     _lastPersistedSecond = target.inSeconds;
     notifyListeners();
-    await _handler.seek(target);
+    await _seekPlayer(target);
   }
 
   Future<void> syncQueue(List<EpisodeRecord> storedQueue) async {
@@ -830,7 +885,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     errorCanRetry = false;
     notifyListeners();
     try {
-      await _handler.seek(position);
+      await _seekPlayer(position);
       loading = false;
       isPlaying = true;
       notifyListeners();
@@ -899,7 +954,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
       'target=${target.inSeconds}s attempt=$_resumeAttempts',
     );
     position = target;
-    unawaited(_handler.seek(target));
+    unawaited(_seekPlayer(target));
   }
 
   Future<void> _persist() async {

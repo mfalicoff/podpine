@@ -526,6 +526,24 @@ abstract class AppLocalizations {
   /// **'Enter your API key.'**
   String get apiKeyRequired;
 
+  /// No description provided for @updateApiKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Update API key'**
+  String get updateApiKey;
+
+  /// No description provided for @updateApiKeyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste a new key from Pinepods settings. Changes waiting on this device are sent once the server accepts it.'**
+  String get updateApiKeyBody;
+
+  /// No description provided for @save.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get save;
+
   /// No description provided for @connectSecurely.
   ///
   /// In en, this message translates to:

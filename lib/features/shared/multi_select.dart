@@ -220,9 +220,26 @@ Future<BulkActionResult> performEpisodeBulkAction(
   EpisodeBulkAction action,
 ) async {
   final app = ref.read(appControllerProvider);
+  final list = episodes.toList();
+  // Played and queue changes go to the server together, not one per
+  // episode.
+  final batched = switch (action) {
+    EpisodeBulkAction.markPlayed => () => app.setCompletedMany(list, true),
+    EpisodeBulkAction.addToQueue => () => app.addManyToQueue(list),
+    EpisodeBulkAction.removeFromQueue => () => app.removeManyFromQueue(list),
+    _ => null,
+  };
+  if (batched != null) {
+    try {
+      await batched();
+      return BulkActionResult(succeeded: list.length, failed: 0);
+    } catch (_) {
+      return BulkActionResult(succeeded: 0, failed: list.length);
+    }
+  }
   var succeeded = 0;
   var failed = 0;
-  for (final episode in episodes) {
+  for (final episode in list) {
     try {
       switch (action) {
         case EpisodeBulkAction.markPlayed:
