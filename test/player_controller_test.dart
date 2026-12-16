@@ -248,6 +248,104 @@ void main() {
     expect(controller.position, const Duration(seconds: 12));
   });
 
+  test('a dropped resume seek is retried and never saved over', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    final handler = _RecordingAudioHandler(dropSeeks: 1);
+    final episode = _episode(
+      1,
+      title: 'Long one',
+    ).copyWith(durationSeconds: 3600, positionSeconds: 1800);
+    await database.into(database.podcastRows).insert(_podcast);
+    await database.into(database.episodeRows).insert(episode);
+    final saved = <Duration>[];
+    final controller = PlayerController(
+      database,
+      handler,
+      (_, position) async => saved.add(position),
+      (_, _) async {},
+    );
+    addTearDown(() {
+      controller.dispose();
+      return database.close();
+    });
+
+    await controller.playEpisode(episode);
+    // The platform ignored the seek and started from the top.
+    handler.playbackState.add(
+      handler.playbackState.value.copyWith(
+        updatePosition: const Duration(seconds: 15),
+        processingState: AudioProcessingState.ready,
+        playing: true,
+      ),
+    );
+    await pumpEventQueue();
+    controller.tickForTest();
+    await controller.flushPosition();
+
+    expect(handler.seeks, [
+      const Duration(seconds: 1800),
+      const Duration(seconds: 1800),
+    ]);
+    expect(saved.where((position) => position.inSeconds < 1795), isEmpty);
+
+    handler.playbackState.add(
+      handler.playbackState.value.copyWith(
+        updatePosition: const Duration(seconds: 1810),
+      ),
+    );
+    await pumpEventQueue();
+    controller.tickForTest();
+    await controller.flushPosition();
+    expect(saved.last.inSeconds, greaterThanOrEqualTo(1810));
+  });
+
+  test('the last unfinished episode is restored paused at launch', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    final handler = _RecordingAudioHandler();
+    await database.into(database.podcastRows).insert(_podcast);
+    await database
+        .into(database.episodeRows)
+        .insert(_episode(1, title: 'Older'));
+    await database
+        .into(database.episodeRows)
+        .insert(_episode(2, title: 'Halfway').copyWith(positionSeconds: 75));
+    await database.setPosition(
+      1,
+      const Duration(seconds: 30),
+      playbackUpdatedAt: DateTime.utc(2026, 12, 1),
+    );
+    await database.setPosition(
+      2,
+      const Duration(seconds: 75),
+      playbackUpdatedAt: DateTime.utc(2026, 12, 2),
+    );
+    final controller = PlayerController(
+      database,
+      handler,
+      (_, _) async {},
+      (_, _) async {},
+    );
+    addTearDown(() {
+      controller.dispose();
+      return database.close();
+    });
+
+    await controller.ready;
+    expect(controller.current?.title, 'Halfway');
+    expect(controller.position, const Duration(seconds: 75));
+    expect(controller.isPlaying, isFalse);
+    expect(handler.queueUpdates, isEmpty);
+
+    // A playback-state event from the idle handler must not rewind it.
+    handler.playbackState.add(PlaybackState());
+    await pumpEventQueue();
+    expect(controller.position, const Duration(seconds: 75));
+
+    await controller.toggle();
+    expect(handler.seeks.last, const Duration(seconds: 75));
+    expect(handler.playCalls, 1);
+  });
+
   test('queue reordering preserves the active episode and position', () async {
     final database = AppDatabase(NativeDatabase.memory());
     final handler = _RecordingAudioHandler();
@@ -597,9 +695,15 @@ EpisodeRecord _episode(int id, {required String title}) => EpisodeRecord(
 );
 
 class _RecordingAudioHandler extends BaseAudioHandler {
-  _RecordingAudioHandler({this.resetPositionWhileSelecting = false});
+  _RecordingAudioHandler({
+    this.resetPositionWhileSelecting = false,
+    this.dropSeeks = 0,
+  });
 
   final bool resetPositionWhileSelecting;
+
+  /// How many seeks to record but ignore, like a player that is not ready.
+  int dropSeeks;
   List<MediaItem> receivedQueue = <MediaItem>[];
   final queueUpdates = <List<MediaItem>>[];
   final selectedIndices = <int>[];
@@ -668,6 +772,10 @@ class _RecordingAudioHandler extends BaseAudioHandler {
   @override
   Future<void> seek(Duration position) async {
     seeks.add(position);
+    if (dropSeeks > 0) {
+      dropSeeks--;
+      return;
+    }
     playbackState.add(playbackState.value.copyWith(updatePosition: position));
   }
 

@@ -24,7 +24,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     _mediaItemSubscription = _handler.mediaItem.listen(_onMediaItem);
     _customEventSubscription = _handler.customEvent.listen(_onCustomEvent);
     _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
-    _settingsReady = _loadSettings();
+    _settingsReady = _loadSettings().then((_) => _restoreLastPlayed());
   }
 
   final AppDatabase database;
@@ -56,6 +56,18 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
   bool loading = false;
   bool _demoPlayback = false;
   bool _selectingEpisode = false;
+
+  /// The episode was put back at launch and is not loaded into the audio
+  /// handler yet; the first play loads it at [position].
+  bool _needsLoad = false;
+
+  /// Where a freshly started episode should be. Until playback is seen near
+  /// it, positions before it are not saved and the seek is retried: a seek
+  /// sent before the source is ready can be dropped, which used to restart
+  /// episodes from the beginning and then save that over the real position.
+  Duration? _pendingResume;
+  int _resumeAttempts = 0;
+  static const _resumeTolerance = Duration(seconds: 5);
   bool _downloadSourceRefreshPending = false;
   int _lastPersistedSecond = -1;
   double speed = 1;
@@ -104,9 +116,13 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
       _podcastOverrides[current!.podcastId]?.skipSilence != null;
 
   Future<void> playEpisode(EpisodeRecord episode) async {
-    if (current?.id == episode.id) return toggle();
+    if (current?.id == episode.id && !_needsLoad) return toggle();
 
     await _settingsReady;
+    final restoredPosition = _needsLoad && current?.id == episode.id
+        ? position
+        : null;
+    _needsLoad = false;
     await _persist();
     final storedEpisode = await database.episodeById(episode.id);
     _playbackTrace(
@@ -117,8 +133,19 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     _completedEpisodeIds.remove(episode.id);
     current = episode;
     unawaited(_hydrateChapters(episode));
-    final resumePosition = Duration(seconds: episode.positionSeconds);
+    // The stored row is fresher than a copy a screen may still hold.
+    final resumePosition =
+        restoredPosition ??
+        Duration(
+          seconds: storedEpisode == null || storedEpisode.completed
+              ? episode.positionSeconds
+              : storedEpisode.positionSeconds,
+        );
     position = resumePosition;
+    _pendingResume = resumePosition > const Duration(seconds: 10)
+        ? resumePosition
+        : null;
+    _resumeAttempts = 0;
     _lastPersistedSecond = -1;
     loading = true;
     error = null;
@@ -196,6 +223,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> toggle() async {
     if (current == null) return;
+    if (_needsLoad) return playEpisode(current!);
     if (_demoPlayback) {
       isPlaying = !isPlaying;
       if (!isPlaying) await _persist();
@@ -233,7 +261,8 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
         ? end
         : target;
     position = bounded;
-    if (!_demoPlayback) await _handler.seek(bounded);
+    _pendingResume = null;
+    if (!_demoPlayback && !_needsLoad) await _handler.seek(bounded);
     final episode = current;
     final seekRecorder = recordSeek;
     if (episode != null && seekRecorder != null) {
@@ -355,7 +384,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
   void _onPlaybackState(PlaybackState state) {
     final wasPlaying = isPlaying;
     _playbackState = state;
-    if (_demoPlayback) return;
+    if (_demoPlayback || _needsLoad) return;
     isPlaying =
         state.playing &&
         state.processingState != AudioProcessingState.completed;
@@ -389,6 +418,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     final previousEpisode = current;
     final previousPosition = position;
     current = episode;
+    _pendingResume = null;
     unawaited(_hydrateChapters(episode));
     position = _playbackState.position;
     _lastPersistedSecond = -1;
@@ -542,6 +572,27 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  /// Puts the last unfinished episode back in the player, paused, so the
+  /// app reopens where it was left.
+  Future<void> _restoreLastPlayed() async {
+    if (current != null) return;
+    final EpisodeRecord? episode;
+    try {
+      episode = await database.lastPlayedEpisode();
+    } catch (_) {
+      return;
+    }
+    if (episode == null || current != null) return;
+    current = episode;
+    position = Duration(seconds: episode.positionSeconds);
+    isPlaying = false;
+    _needsLoad = true;
+    _lastPersistedSecond = episode.positionSeconds;
+    _selectEffectiveSettings(episode.podcastId);
+    unawaited(_hydrateChapters(episode));
+    notifyListeners();
+  }
+
   Future<void> _hydrateChapters(EpisodeRecord episode) async {
     final loader = _loadChapters;
     if (loader == null || episode.chaptersJson != '[]') return;
@@ -667,6 +718,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
       notifyListeners();
     } else if (!_demoPlayback && isPlaying) {
       position = _playbackState.position;
+      _checkResume();
       notifyListeners();
     }
 
@@ -675,8 +727,31 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  /// Re-sends the resume seek if playback started short of it.
+  void _checkResume() {
+    final target = _pendingResume;
+    if (target == null || _selectingEpisode || loading) return;
+    if (position >= target - _resumeTolerance) {
+      _pendingResume = null;
+      return;
+    }
+    if (_resumeAttempts >= 3) {
+      _pendingResume = null;
+      return;
+    }
+    _resumeAttempts++;
+    _playbackTrace(
+      'resumeRetry id=${current?.id} at=${position.inSeconds}s '
+      'target=${target.inSeconds}s attempt=$_resumeAttempts',
+    );
+    position = target;
+    unawaited(_handler.seek(target));
+  }
+
   Future<void> _persist() async {
     final episode = current;
+    final pending = _pendingResume;
+    if (pending != null && position < pending - _resumeTolerance) return;
     if (episode == null ||
         _completedEpisodeIds.contains(episode.id) ||
         position.inSeconds == _lastPersistedSecond) {
@@ -688,6 +763,14 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> flushPosition() => _persist();
 
+  /// Runs one tick of the once-a-second timer, for tests.
+  @visibleForTesting
+  void tickForTest() => _tick();
+
+  /// Completes once settings are loaded and the last episode is restored.
+  @visibleForTesting
+  Future<void> get ready => _settingsReady;
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     switch (state) {
@@ -697,7 +780,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
       case AppLifecycleState.detached:
         unawaited(flushPosition());
       case AppLifecycleState.resumed:
-        if (!_demoPlayback && current != null) {
+        if (!_demoPlayback && !_needsLoad && current != null) {
           position = _playbackState.position;
           notifyListeners();
         }

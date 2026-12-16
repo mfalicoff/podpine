@@ -545,6 +545,20 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
+  /// The unfinished episode with the most recent playback, to put back in
+  /// the player when the app starts.
+  Future<EpisodeRecord?> lastPlayedEpisode() =>
+      (select(episodeRows)
+            ..where(
+              (row) =>
+                  row.completed.equals(false) &
+                  row.positionSeconds.isBiggerThanValue(0) &
+                  row.playbackUpdatedAt.isNotNull(),
+            )
+            ..orderBy([(row) => OrderingTerm.desc(row.playbackUpdatedAt)])
+            ..limit(1))
+          .getSingleOrNull();
+
   Future<EpisodeRecord?> episodeById(int episodeId) => (select(
     episodeRows,
   )..where((row) => row.id.equals(episodeId))).getSingleOrNull();
@@ -1401,7 +1415,13 @@ class AppDatabase extends _$AppDatabase {
         podcastTitle: 'Field Notes',
         title: 'The quiet architecture of a trail',
         description: const Value(
-          'Why the best paths feel inevitable, and the people who shape them.',
+          '<p>Why the best paths feel inevitable, and the people who shape '
+          'them.</p>'
+          '<p>(00:00) Cold open</p>'
+          '<p>(03:40) What makes a desire line</p>'
+          '<p>(12:15) Walking with a trail builder</p>'
+          '<p>(27:30) Drainage, the invisible work</p>'
+          '<p>(41:05) Closing thoughts</p>',
         ),
         publishedAt: now.subtract(const Duration(hours: 4)),
         durationSeconds: const Value(2820),
