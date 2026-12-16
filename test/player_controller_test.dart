@@ -346,6 +346,42 @@ void main() {
     expect(handler.playCalls, 1);
   });
 
+  test('the position is saved on a timer, at any speed', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    final handler = _RecordingAudioHandler();
+    final episode = _episode(1, title: 'Fast').copyWith(durationSeconds: 3600);
+    await database.into(database.podcastRows).insert(_podcast);
+    await database.into(database.episodeRows).insert(episode);
+    final saved = <Duration>[];
+    final controller = PlayerController(
+      database,
+      handler,
+      (_, position) async => saved.add(position),
+      (_, _) async {},
+    );
+    addTearDown(() {
+      controller.dispose();
+      return database.close();
+    });
+    await controller.playEpisode(episode);
+    saved.clear();
+
+    // 2× speed: playback seconds 31, 33… never land on a multiple of 15.
+    handler.playbackState.add(
+      handler.playbackState.value.copyWith(
+        updatePosition: const Duration(seconds: 31),
+        processingState: AudioProcessingState.ready,
+        playing: true,
+        speed: 0,
+      ),
+    );
+    await pumpEventQueue();
+    controller.tickForTest();
+    await pumpEventQueue();
+
+    expect(saved.single, const Duration(seconds: 31));
+  });
+
   test('only playback at the end of the media counts as finished', () {
     const hour = Duration(hours: 1);
     expect(PodpineAudioHandler.reachedEnd(hour, hour), isTrue);

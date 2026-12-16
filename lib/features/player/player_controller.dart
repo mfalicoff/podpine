@@ -74,6 +74,10 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
   static const _resumeTolerance = Duration(seconds: 5);
   bool _downloadSourceRefreshPending = false;
   int _lastPersistedSecond = -1;
+  DateTime _lastPersistAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// How often the position is saved while playing.
+  static const persistInterval = Duration(seconds: 15);
   double speed = 1;
   PlaybackPreferences globalPreferences = const PlaybackPreferences();
   final Map<int, PodcastPlaybackOverride> _podcastOverrides =
@@ -749,7 +753,13 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
       notifyListeners();
     }
 
-    if (isPlaying && position.inSeconds > 0 && position.inSeconds % 15 == 0) {
+    // Every 15 s of wall-clock time while playing. Matching playback
+    // seconds against multiples of 15 skipped saves at speeds above 1×.
+    final now = DateTime.now();
+    if (isPlaying &&
+        position > Duration.zero &&
+        now.difference(_lastPersistAt) >= persistInterval) {
+      _lastPersistAt = now;
       unawaited(_persist());
     }
   }

@@ -348,37 +348,23 @@ class _FullPlayer extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 4,
-              children: [
-                TextButton.icon(
-                  onPressed: () => _showSpeed(context, player),
-                  icon: const Icon(Icons.speed_rounded),
-                  label: Text(context.l10n.speed),
-                ),
-                TextButton.icon(
-                  onPressed: () => _showSkipSilence(context, player),
-                  icon: const Icon(Icons.graphic_eq_rounded),
-                  label: Text(context.l10n.silence),
-                ),
-                if (player.chapters.isNotEmpty)
-                  Semantics(
-                    label: context.l10n.chapters(player.chapters.length),
-                    excludeSemantics: true,
-                    button: true,
-                    child: TextButton.icon(
-                      onPressed: () => _showChapters(context, player),
-                      icon: const Icon(Icons.list_rounded),
-                      label: Text(context.l10n.chaptersButton),
-                    ),
-                  ),
-                TextButton.icon(
-                  onPressed: () => _showSleepTimer(context, player),
-                  icon: const Icon(Icons.bedtime_outlined),
-                  label: Text(context.l10n.timer),
-                ),
-              ],
-            ),
+            // One row of equal cells, icon over label, so all four fit at
+            // any phone width; large text falls back to wrapping.
+            if (PodpineTheme.roomForCovers(context))
+              Row(
+                children: [
+                  for (final option in _options(context, player))
+                    Expanded(child: option.stacked(context)),
+                ],
+              )
+            else
+              Wrap(
+                spacing: 4,
+                children: [
+                  for (final option in _options(context, player))
+                    option.inline(),
+                ],
+              ),
             const SizedBox(height: 18),
             Container(
               width: double.infinity,
@@ -413,6 +399,34 @@ class _FullPlayer extends ConsumerWidget {
   }
 
   static String _time(Duration value) => clockTime(value);
+
+  static List<_PlayerOption> _options(
+    BuildContext context,
+    PlayerController player,
+  ) => [
+    _PlayerOption(
+      icon: Icons.speed_rounded,
+      label: context.l10n.speed,
+      onPressed: () => _showSpeed(context, player),
+    ),
+    _PlayerOption(
+      icon: Icons.graphic_eq_rounded,
+      label: context.l10n.silence,
+      onPressed: () => _showSkipSilence(context, player),
+    ),
+    if (player.chapters.isNotEmpty)
+      _PlayerOption(
+        icon: Icons.list_rounded,
+        label: context.l10n.chaptersButton,
+        semanticsLabel: context.l10n.chapters(player.chapters.length),
+        onPressed: () => _showChapters(context, player),
+      ),
+    _PlayerOption(
+      icon: Icons.bedtime_outlined,
+      label: context.l10n.timer,
+      onPressed: () => _showSleepTimer(context, player),
+    ),
+  ];
 
   static Future<void> _showSpeed(
     BuildContext context,
@@ -770,4 +784,56 @@ class _SeekBarState extends State<_SeekBar> {
       ],
     );
   }
+}
+
+class _PlayerOption {
+  const _PlayerOption({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.semanticsLabel,
+  });
+
+  final IconData icon;
+  final String label;
+  final String? semanticsLabel;
+  final VoidCallback onPressed;
+
+  Widget _labelled(Widget child) => Semantics(
+    label: semanticsLabel ?? label,
+    button: true,
+    excludeSemantics: true,
+    child: child,
+  );
+
+  Widget stacked(BuildContext context) => _labelled(
+    InkWell(
+      onTap: onPressed,
+      borderRadius: BorderRadius.circular(8),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: PodpineTokens.of(context).ink),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textButtonTheme.style?.textStyle
+                    ?.resolve(const <WidgetState>{}),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget inline() => _labelled(
+    TextButton.icon(onPressed: onPressed, icon: Icon(icon), label: Text(label)),
+  );
 }
