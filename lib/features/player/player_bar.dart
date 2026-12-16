@@ -386,10 +386,15 @@ class _FullPlayer extends ConsumerWidget {
                   label: Text(context.l10n.silence),
                 ),
                 if (player.chapters.isNotEmpty)
-                  TextButton.icon(
-                    onPressed: () => _showChapters(context, player),
-                    icon: const Icon(Icons.list_rounded),
-                    label: Text(context.l10n.chapters(player.chapters.length)),
+                  Semantics(
+                    label: context.l10n.chapters(player.chapters.length),
+                    excludeSemantics: true,
+                    button: true,
+                    child: TextButton.icon(
+                      onPressed: () => _showChapters(context, player),
+                      icon: const Icon(Icons.list_rounded),
+                      label: Text(context.l10n.chaptersButton),
+                    ),
                   ),
                 TextButton.icon(
                   onPressed: () => _showSleepTimer(context, player),
@@ -633,8 +638,21 @@ class _FullPlayer extends ConsumerWidget {
           ),
           for (final chapter in player.chapters)
             ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
               selected: chapter.start == player.currentChapter?.start,
-              leading: Text(_time(chapter.start)),
+              selectedColor: PodpineTokens.of(context).signal,
+              leading: SizedBox(
+                // Wide enough for "1:23:45", so every title lines up.
+                width: 52 * MediaQuery.textScalerOf(context).scale(1),
+                child: Text(
+                  _time(chapter.start),
+                  style: PodpineTokens.of(context).mono(
+                    color: chapter.start == player.currentChapter?.start
+                        ? PodpineTokens.of(context).signal
+                        : null,
+                  ),
+                ),
+              ),
               title: Text(chapter.title),
               onTap: () async {
                 await player.seek(chapter.start);

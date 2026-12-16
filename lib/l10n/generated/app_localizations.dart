@@ -298,6 +298,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 chapter} other{{count} chapters}}'**
   String chapters(int count);
 
+  /// No description provided for @chaptersButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapters'**
+  String get chaptersButton;
+
   /// No description provided for @chapter.
   ///
   /// In en, this message translates to:

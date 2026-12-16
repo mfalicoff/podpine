@@ -132,6 +132,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get chaptersButton => 'Chapters';
+
+  @override
   String get chapter => 'Chapter';
 
   @override

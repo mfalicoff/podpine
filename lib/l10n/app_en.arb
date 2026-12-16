@@ -37,6 +37,7 @@
   "endOfEpisode": "End of episode",
   "cancelTimer": "Cancel timer",
   "chapters": "{count, plural, =1{1 chapter} other{{count} chapters}}",
+  "chaptersButton": "Chapters",
   "@chapters": {"placeholders": {"count": {"type": "int"}}},
   "chapter": "Chapter",
   "theme": "Theme",

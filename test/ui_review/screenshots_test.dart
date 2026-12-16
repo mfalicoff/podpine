@@ -101,6 +101,9 @@ void main() {
       await tester.tap(find.text(session.nowPlaying!.title).last);
       await _settle(tester);
       await _shot('player_full_$mode');
+      await tester.tap(find.text('Chapters').first);
+      await _settle(tester);
+      await _shot('player_chapters_$mode');
       await session.dispose(tester);
     });
 
