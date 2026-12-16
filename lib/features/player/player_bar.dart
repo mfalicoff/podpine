@@ -274,21 +274,28 @@ class _FullPlayer extends ConsumerWidget {
                 color: player.isPlaying ? tokens.signal : tokens.ink,
               ),
             ),
-            const SizedBox(height: 14),
-            if (covers) ...[
-              Artwork(
-                id: episode.podcastId,
-                title: episode.podcastTitle,
-                url: episode.artworkUrl,
-                size: (MediaQuery.sizeOf(context).width - 40).clamp(120, 280),
-              ),
-              const SizedBox(height: 20),
-            ],
-            Text(
-              episode.title,
-              style: covers
-                  ? Theme.of(context).textTheme.headlineLarge
-                  : Theme.of(context).textTheme.headlineSmall,
+            const SizedBox(height: 10),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    episode.title,
+                    style: covers
+                        ? Theme.of(context).textTheme.headlineLarge
+                        : Theme.of(context).textTheme.headlineSmall,
+                  ),
+                ),
+                if (covers) ...[
+                  const SizedBox(width: 14),
+                  Artwork(
+                    id: episode.podcastId,
+                    title: episode.podcastTitle,
+                    url: episode.artworkUrl,
+                    size: 84,
+                  ),
+                ],
+              ],
             ),
             const SizedBox(height: 8),
             if (player.currentChapter case final chapter?) ...[

@@ -4,7 +4,7 @@ import 'package:podpine/core/database/app_database.dart';
 import 'package:podpine/features/library/library_models.dart';
 
 void main() {
-  test('v1 database upgrades to v11 without losing user data', () async {
+  test('v1 database upgrades to v12 without losing user data', () async {
     final executor = NativeDatabase.memory(
       setup: (database) {
         database.execute('''
@@ -92,7 +92,7 @@ void main() {
     final database = AppDatabase(executor);
     addTearDown(database.close);
 
-    // Opening the first typed query runs every migration from v1 through v11.
+    // Opening the first typed query runs every migration from v1 through v12.
     final episode = await database.episodeById(73);
     final podcast = await database.podcastById(41);
     final queue = await database.watchQueue().first;
@@ -106,7 +106,7 @@ void main() {
         .customSelect('PRAGMA user_version')
         .getSingle();
 
-    expect(schemaVersion.data['user_version'], 11);
+    expect(schemaVersion.data['user_version'], 12);
     expect(podcast?.title, 'Existing podcast');
     expect(podcast?.author, 'Existing author');
     expect(podcast?.feedUrl, 'https://fixtures.invalid/feed.xml');
@@ -130,5 +130,34 @@ void main() {
     );
     expect(await database.watchLibraryFolders().first, isEmpty);
     expect(await database.watchLibraryFolderAssignments().first, isEmpty);
+  });
+
+  test('v11 library preferences gain a sort order and keep their size', () async {
+    final executor = NativeDatabase.memory(
+      setup: (database) {
+        database.execute('''
+          CREATE TABLE library_preference_rows (
+            id INTEGER NOT NULL DEFAULT 0 PRIMARY KEY,
+            artwork_size TEXT NOT NULL DEFAULT 'medium'
+          )
+        ''');
+        database.execute(
+          "INSERT INTO library_preference_rows (id, artwork_size) VALUES (0, 'large')",
+        );
+        database.userVersion = 11;
+      },
+    );
+    final database = AppDatabase(executor);
+    addTearDown(database.close);
+
+    final before = await database.watchLibraryPreferences().first;
+    expect(before.artworkSize, LibraryArtworkSize.large);
+    expect(before.sort, LibrarySort.title);
+
+    await database.setLibrarySort(LibrarySort.unplayed);
+    await database.setLibraryArtworkSize(LibraryArtworkSize.small);
+    final after = await database.watchLibraryPreferences().first;
+    expect(after.sort, LibrarySort.unplayed);
+    expect(after.artworkSize, LibraryArtworkSize.small);
   });
 }

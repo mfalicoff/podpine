@@ -82,21 +82,45 @@ class ChapterParser {
     return parseDescription(description);
   }
 
+  /// Reads chapters from timestamps in show notes, such as
+  /// `<p>00:00 Intro</p><p>05:12 Topic</p>` or `(00:00) Intro (05:12) Topic`.
+  /// Each timestamp starts a chapter whose title runs to the next timestamp
+  /// or line break. A single stray time ("recorded at 10:30") is not a list.
   static List<PodcastChapter> parseDescription(String description) {
     final plain = description
-        .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
-        .replaceAll(RegExp(r'<[^>]+>'), ' ');
-    final expression = RegExp(
-      r'(?:^|\n)\s*(?:(\d{1,2}):)?(\d{1,2}):(\d{2})\s*(?:[-–—|:]\s*)?([^\n]+)',
-      multiLine: true,
+        .replaceAll(RegExp(r'<\s*br\s*/?\s*>', caseSensitive: false), '\n')
+        .replaceAll(
+          RegExp(
+            r'<\s*/?\s*(p|div|li|ul|ol|h[1-6])\b[^>]*>',
+            caseSensitive: false,
+          ),
+          '\n',
+        )
+        .replaceAll(RegExp(r'<[^>]+>'), ' ')
+        .replaceAll('&nbsp;', ' ')
+        .replaceAll('&amp;', '&');
+    final timestamp = RegExp(
+      r'(?<![\d:])[\(\[]?(?:(\d{1,2}):)?(\d{1,2}):(\d{2})(?![\d:])[\)\]]?',
     );
+    final matches = timestamp.allMatches(plain).toList();
     final chapters = <PodcastChapter>[];
-    for (final match in expression.allMatches(plain)) {
+    for (var index = 0; index < matches.length; index++) {
+      final match = matches[index];
       final hours = int.tryParse(match.group(1) ?? '') ?? 0;
-      final minutes = int.tryParse(match.group(2) ?? '') ?? 0;
-      final seconds = int.tryParse(match.group(3) ?? '') ?? 0;
-      final title = (match.group(4) ?? '').trim();
-      if (minutes > 59 && hours > 0 || seconds > 59 || title.isEmpty) continue;
+      final minutes = int.tryParse(match.group(2)!) ?? 0;
+      final seconds = int.tryParse(match.group(3)!) ?? 0;
+      if (seconds > 59 || (hours > 0 && minutes > 59)) continue;
+      final end = index + 1 < matches.length
+          ? matches[index + 1].start
+          : plain.length;
+      var title = plain.substring(match.end, end);
+      final lineBreak = title.indexOf('\n');
+      if (lineBreak >= 0) title = title.substring(0, lineBreak);
+      title = title
+          .replaceFirst(RegExp(r'^[\s\-–—|:.)\]]+'), '')
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
+      if (title.isEmpty) continue;
       chapters.add(
         PodcastChapter(
           start: Duration(hours: hours, minutes: minutes, seconds: seconds),
@@ -104,7 +128,8 @@ class ChapterParser {
         ),
       );
     }
-    return _normalized(chapters);
+    final normalized = _normalized(chapters);
+    return normalized.length < 2 ? const <PodcastChapter>[] : normalized;
   }
 
   static String normalizeMetadata(Object? value) {
@@ -133,18 +158,10 @@ class ChapterParser {
 
   static PodcastChapter? _chapterFromJson(Map row) {
     if (row['toc'] == false) return null;
-    final seconds = switch (row['startTime'] ?? row['start']) {
-      num value => value.toDouble(),
-      String value => double.tryParse(value),
-      _ => null,
-    };
+    final seconds = _seconds(row['startTime'] ?? row['start']);
     if (seconds == null || seconds < 0) return null;
     final title = '${row['title'] ?? 'Chapter'}'.trim();
-    final endSeconds = switch (row['endTime'] ?? row['end']) {
-      num value => value.toDouble(),
-      String value => double.tryParse(value),
-      _ => null,
-    };
+    final endSeconds = _seconds(row['endTime'] ?? row['end']);
     return PodcastChapter(
       start: Duration(milliseconds: (seconds * 1000).round()),
       end: endSeconds == null
@@ -154,6 +171,24 @@ class ChapterParser {
       imageUrl: _optionalText(row['img'] ?? row['imageUrl']),
       url: _optionalText(row['url']),
     );
+  }
+
+  /// Seconds as a number, a numeric string, or a clock like `01:02:03.5`.
+  static double? _seconds(Object? value) {
+    if (value is num) return value.toDouble();
+    if (value is! String) return null;
+    final text = value.trim();
+    final plain = double.tryParse(text);
+    if (plain != null) return plain;
+    final parts = text.split(':');
+    if (parts.length < 2 || parts.length > 3) return null;
+    var total = 0.0;
+    for (final part in parts) {
+      final number = double.tryParse(part);
+      if (number == null || number < 0) return null;
+      total = total * 60 + number;
+    }
+    return total;
   }
 
   static String? _optionalText(Object? value) {

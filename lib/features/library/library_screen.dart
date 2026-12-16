@@ -41,6 +41,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final unplayedCounts =
         ref.watch(podcastUnplayedCountsProvider).valueOrNull ??
         const <int, int>{};
+    final latestEpisodes =
+        ref.watch(podcastLatestEpisodeDatesProvider).valueOrNull ??
+        const <int, DateTime>{};
 
     return SafeArea(
       child: CustomScrollView(
@@ -49,10 +52,22 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             child: SectionHeading(
               podcasts.valueOrNull == null
                   ? context.l10n.library
-                  : context.l10n.showCount(podcasts.valueOrNull!.length),
+                  : '${context.l10n.showCount(podcasts.valueOrNull!.length)}'
+                        ' — ${preferences.sort.label}',
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  PopupMenuButton<LibrarySort>(
+                    tooltip: 'Sort library',
+                    initialValue: preferences.sort,
+                    onSelected: (sort) =>
+                        ref.read(databaseProvider).setLibrarySort(sort),
+                    itemBuilder: (_) => [
+                      for (final sort in LibrarySort.values)
+                        PopupMenuItem(value: sort, child: Text(sort.label)),
+                    ],
+                    icon: const Icon(Icons.sort_rounded),
+                  ),
                   if (!_selection.isActive) ...[
                     IconButton(
                       tooltip: 'Customize library',
@@ -100,7 +115,13 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             ),
           ...podcasts.when(
             data: (items) => _libraryContent(
-              items,
+              preferences.sort.apply(
+                items,
+                id: (podcast) => podcast.id,
+                title: (podcast) => podcast.title,
+                latestEpisodes: latestEpisodes,
+                unplayedCounts: unplayedCounts,
+              ),
               preferences: preferences,
               folders: folders,
               folderAssignments: folderAssignments,

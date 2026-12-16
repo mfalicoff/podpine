@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -14,6 +12,7 @@ import '../../core/metadata_sanitizer.dart';
 import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../providers.dart';
+import '../player/playback_options.dart';
 import '../shared/artwork.dart';
 import '../shared/multi_select.dart';
 import '../shared/linkified_text.dart';
@@ -529,9 +528,9 @@ class EpisodeDetailScreen extends ConsumerWidget {
         break;
       }
     }
-    final chapters = _chapters(
-      context,
+    final chapters = ChapterParser.parse(
       local?.chaptersJson ?? episode.chaptersJson,
+      description: episode.description,
     );
     final description = MetadataSanitizer.plainText(episode.description);
     final published = episode.publishedAt.year <= 1971
@@ -659,7 +658,7 @@ class EpisodeDetailScreen extends ConsumerWidget {
                             .playEpisode(local);
                         await ref
                             .read(playerControllerProvider)
-                            .seek(Duration(seconds: chapter.$1.round()));
+                            .seek(chapter.start);
                       },
                 child: Container(
                   margin: const EdgeInsets.symmetric(horizontal: 20),
@@ -675,15 +674,18 @@ class EpisodeDetailScreen extends ConsumerWidget {
                         child: Padding(
                           padding: const EdgeInsets.only(top: 3),
                           child: Text(
-                            _duration(chapter.$1.round()).isEmpty
+                            _duration(chapter.start.inSeconds).isEmpty
                                 ? '0:00'
-                                : _duration(chapter.$1.round()),
+                                : _duration(chapter.start.inSeconds),
                             style: tokens.mono(size: 12),
                           ),
                         ),
                       ),
                       Expanded(
-                        child: Text(chapter.$2, style: textTheme.titleMedium),
+                        child: Text(
+                          chapter.title,
+                          style: textTheme.titleMedium,
+                        ),
                       ),
                     ],
                   ),
@@ -694,26 +696,6 @@ class EpisodeDetailScreen extends ConsumerWidget {
         ],
       ),
     );
-  }
-
-  static List<(double, String)> _chapters(BuildContext context, String value) {
-    try {
-      return (jsonDecode(value) as List)
-          .whereType<Map>()
-          .map((chapter) {
-            final start = chapter['startTime'];
-            final seconds = start is num
-                ? start.toDouble()
-                : double.tryParse('$start') ?? 0;
-            final title = MetadataSanitizer.plainText(
-              '${chapter['title'] ?? ''}',
-            );
-            return (seconds, title.isEmpty ? context.l10n.chapter : title);
-          })
-          .toList(growable: false);
-    } catch (_) {
-      return const [];
-    }
   }
 
   static String _duration(int seconds) {

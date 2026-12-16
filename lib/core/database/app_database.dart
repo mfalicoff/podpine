@@ -230,6 +230,7 @@ class PodcastPlaybackOverrideRows extends Table {
 class LibraryPreferenceRows extends Table {
   IntColumn get id => integer().withDefault(const Constant(0))();
   TextColumn get artworkSize => text().withDefault(const Constant('medium'))();
+  TextColumn get sortOrder => text().withDefault(const Constant('title'))();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -286,7 +287,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -377,6 +378,14 @@ class AppDatabase extends _$AppDatabase {
         await migrator.createTable(libraryFolderRows);
         await migrator.createTable(libraryFolderMembershipRows);
       }
+      // A version-11 database already has the table but not the column;
+      // older ones got the full table from createTable above.
+      if (from == 11) {
+        await migrator.addColumn(
+          libraryPreferenceRows,
+          libraryPreferenceRows.sortOrder,
+        );
+      }
     },
   );
 
@@ -409,8 +418,32 @@ class AppDatabase extends _$AppDatabase {
       )..where((row) => row.id.equals(0))).watchSingleOrNull().map(
         (row) => LibraryPreferences(
           artworkSize: LibraryArtworkSize.parse(row?.artworkSize),
+          sort: LibrarySort.parse(row?.sortOrder),
         ),
       );
+
+  Future<void> setLibrarySort(LibrarySort sort) =>
+      into(libraryPreferenceRows).insertOnConflictUpdate(
+        LibraryPreferenceRowsCompanion.insert(
+          id: const Value(0),
+          sortOrder: Value(sort.name),
+        ),
+      );
+
+  /// Publication date of each podcast's newest cached episode.
+  Stream<Map<int, DateTime>> watchPodcastLatestEpisodeDates() {
+    final latest = episodeRows.publishedAt.max();
+    final query = selectOnly(episodeRows)
+      ..addColumns([episodeRows.podcastId, latest])
+      ..groupBy([episodeRows.podcastId]);
+    return query.watch().map(
+      (rows) => {
+        for (final row in rows)
+          if (row.read(latest) case final date?)
+            row.read(episodeRows.podcastId)!: date,
+      },
+    );
+  }
 
   Future<void> setLibraryArtworkSize(LibraryArtworkSize size) =>
       into(libraryPreferenceRows).insertOnConflictUpdate(

@@ -7024,8 +7024,20 @@ class $LibraryPreferenceRowsTable extends LibraryPreferenceRows
     requiredDuringInsert: false,
     defaultValue: const Constant('medium'),
   );
+  static const VerificationMeta _sortOrderMeta = const VerificationMeta(
+    'sortOrder',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, artworkSize];
+  late final GeneratedColumn<String> sortOrder = GeneratedColumn<String>(
+    'sort_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('title'),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, artworkSize, sortOrder];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -7050,6 +7062,12 @@ class $LibraryPreferenceRowsTable extends LibraryPreferenceRows
         ),
       );
     }
+    if (data.containsKey('sort_order')) {
+      context.handle(
+        _sortOrderMeta,
+        sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
+      );
+    }
     return context;
   }
 
@@ -7070,6 +7088,10 @@ class $LibraryPreferenceRowsTable extends LibraryPreferenceRows
         DriftSqlType.string,
         data['${effectivePrefix}artwork_size'],
       )!,
+      sortOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sort_order'],
+      )!,
     );
   }
 
@@ -7083,12 +7105,18 @@ class LibraryPreferencesRecord extends DataClass
     implements Insertable<LibraryPreferencesRecord> {
   final int id;
   final String artworkSize;
-  const LibraryPreferencesRecord({required this.id, required this.artworkSize});
+  final String sortOrder;
+  const LibraryPreferencesRecord({
+    required this.id,
+    required this.artworkSize,
+    required this.sortOrder,
+  });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
     map['artwork_size'] = Variable<String>(artworkSize);
+    map['sort_order'] = Variable<String>(sortOrder);
     return map;
   }
 
@@ -7096,6 +7124,7 @@ class LibraryPreferencesRecord extends DataClass
     return LibraryPreferenceRowsCompanion(
       id: Value(id),
       artworkSize: Value(artworkSize),
+      sortOrder: Value(sortOrder),
     );
   }
 
@@ -7107,6 +7136,7 @@ class LibraryPreferencesRecord extends DataClass
     return LibraryPreferencesRecord(
       id: serializer.fromJson<int>(json['id']),
       artworkSize: serializer.fromJson<String>(json['artworkSize']),
+      sortOrder: serializer.fromJson<String>(json['sortOrder']),
     );
   }
   @override
@@ -7115,14 +7145,19 @@ class LibraryPreferencesRecord extends DataClass
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
       'artworkSize': serializer.toJson<String>(artworkSize),
+      'sortOrder': serializer.toJson<String>(sortOrder),
     };
   }
 
-  LibraryPreferencesRecord copyWith({int? id, String? artworkSize}) =>
-      LibraryPreferencesRecord(
-        id: id ?? this.id,
-        artworkSize: artworkSize ?? this.artworkSize,
-      );
+  LibraryPreferencesRecord copyWith({
+    int? id,
+    String? artworkSize,
+    String? sortOrder,
+  }) => LibraryPreferencesRecord(
+    id: id ?? this.id,
+    artworkSize: artworkSize ?? this.artworkSize,
+    sortOrder: sortOrder ?? this.sortOrder,
+  );
   LibraryPreferencesRecord copyWithCompanion(
     LibraryPreferenceRowsCompanion data,
   ) {
@@ -7131,6 +7166,7 @@ class LibraryPreferencesRecord extends DataClass
       artworkSize: data.artworkSize.present
           ? data.artworkSize.value
           : this.artworkSize,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
     );
   }
 
@@ -7138,50 +7174,59 @@ class LibraryPreferencesRecord extends DataClass
   String toString() {
     return (StringBuffer('LibraryPreferencesRecord(')
           ..write('id: $id, ')
-          ..write('artworkSize: $artworkSize')
+          ..write('artworkSize: $artworkSize, ')
+          ..write('sortOrder: $sortOrder')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, artworkSize);
+  int get hashCode => Object.hash(id, artworkSize, sortOrder);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is LibraryPreferencesRecord &&
           other.id == this.id &&
-          other.artworkSize == this.artworkSize);
+          other.artworkSize == this.artworkSize &&
+          other.sortOrder == this.sortOrder);
 }
 
 class LibraryPreferenceRowsCompanion
     extends UpdateCompanion<LibraryPreferencesRecord> {
   final Value<int> id;
   final Value<String> artworkSize;
+  final Value<String> sortOrder;
   const LibraryPreferenceRowsCompanion({
     this.id = const Value.absent(),
     this.artworkSize = const Value.absent(),
+    this.sortOrder = const Value.absent(),
   });
   LibraryPreferenceRowsCompanion.insert({
     this.id = const Value.absent(),
     this.artworkSize = const Value.absent(),
+    this.sortOrder = const Value.absent(),
   });
   static Insertable<LibraryPreferencesRecord> custom({
     Expression<int>? id,
     Expression<String>? artworkSize,
+    Expression<String>? sortOrder,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (artworkSize != null) 'artwork_size': artworkSize,
+      if (sortOrder != null) 'sort_order': sortOrder,
     });
   }
 
   LibraryPreferenceRowsCompanion copyWith({
     Value<int>? id,
     Value<String>? artworkSize,
+    Value<String>? sortOrder,
   }) {
     return LibraryPreferenceRowsCompanion(
       id: id ?? this.id,
       artworkSize: artworkSize ?? this.artworkSize,
+      sortOrder: sortOrder ?? this.sortOrder,
     );
   }
 
@@ -7194,6 +7239,9 @@ class LibraryPreferenceRowsCompanion
     if (artworkSize.present) {
       map['artwork_size'] = Variable<String>(artworkSize.value);
     }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<String>(sortOrder.value);
+    }
     return map;
   }
 
@@ -7201,7 +7249,8 @@ class LibraryPreferenceRowsCompanion
   String toString() {
     return (StringBuffer('LibraryPreferenceRowsCompanion(')
           ..write('id: $id, ')
-          ..write('artworkSize: $artworkSize')
+          ..write('artworkSize: $artworkSize, ')
+          ..write('sortOrder: $sortOrder')
           ..write(')'))
         .toString();
   }
@@ -13108,11 +13157,13 @@ typedef $$LibraryPreferenceRowsTableCreateCompanionBuilder =
     LibraryPreferenceRowsCompanion Function({
       Value<int> id,
       Value<String> artworkSize,
+      Value<String> sortOrder,
     });
 typedef $$LibraryPreferenceRowsTableUpdateCompanionBuilder =
     LibraryPreferenceRowsCompanion Function({
       Value<int> id,
       Value<String> artworkSize,
+      Value<String> sortOrder,
     });
 
 class $$LibraryPreferenceRowsTableFilterComposer
@@ -13131,6 +13182,11 @@ class $$LibraryPreferenceRowsTableFilterComposer
 
   ColumnFilters<String> get artworkSize => $composableBuilder(
     column: $table.artworkSize,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -13153,6 +13209,11 @@ class $$LibraryPreferenceRowsTableOrderingComposer
     column: $table.artworkSize,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$LibraryPreferenceRowsTableAnnotationComposer
@@ -13171,6 +13232,9 @@ class $$LibraryPreferenceRowsTableAnnotationComposer
     column: $table.artworkSize,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
 }
 
 class $$LibraryPreferenceRowsTableTableManager
@@ -13221,17 +13285,21 @@ class $$LibraryPreferenceRowsTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 Value<String> artworkSize = const Value.absent(),
+                Value<String> sortOrder = const Value.absent(),
               }) => LibraryPreferenceRowsCompanion(
                 id: id,
                 artworkSize: artworkSize,
+                sortOrder: sortOrder,
               ),
           createCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
                 Value<String> artworkSize = const Value.absent(),
+                Value<String> sortOrder = const Value.absent(),
               }) => LibraryPreferenceRowsCompanion.insert(
                 id: id,
                 artworkSize: artworkSize,
+                sortOrder: sortOrder,
               ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
