@@ -53,6 +53,8 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
   List<int> _playbackQueueIds = const <int>[];
   List<String> _playbackQueueAudioUrls = const <String>[];
   Map<int, String> _completedDownloadPaths = const <int, String>{};
+  String? Function(String stored) _resolveDownload = _storedPath;
+  static String? _storedPath(String stored) => stored;
 
   EpisodeRecord? current;
   Duration position = Duration.zero;
@@ -529,10 +531,17 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     await _syncPlaybackQueue(storedQueue, active);
   }
 
-  void syncDownloadJobs(List<DownloadJobRecord> jobs) {
+  /// [resolve] turns a job's stored file name into a path on this device,
+  /// or null while the downloads directory is not known yet.
+  void syncDownloadJobs(
+    List<DownloadJobRecord> jobs, {
+    String? Function(String stored)? resolve,
+  }) {
+    if (resolve != null) _resolveDownload = resolve;
     final completedPaths = <int, String>{
       for (final job in jobs)
-        if (job.state == 'completed') job.episodeId: job.filePath,
+        if (job.state == 'completed')
+          job.episodeId: ?_resolveDownload(job.filePath),
     };
     final hasNewCompletedSource = completedPaths.entries.any(
       (entry) => _completedDownloadPaths[entry.key] != entry.value,
@@ -603,8 +612,13 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     );
     return episodes
         .map(
-          (episode) =>
-              mediaItemForEpisode(episode, localPath: paths[episode.id]),
+          (episode) => mediaItemForEpisode(
+            episode,
+            localPath: switch (paths[episode.id]) {
+              final stored? => _resolveDownload(stored),
+              null => null,
+            },
+          ),
         )
         .toList(growable: false);
   }

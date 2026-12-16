@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and earlier. Downloaded episodes can be fetched again, and
+     the keystore-backed credentials cannot be restored on another device. -->
+<full-backup-content>
+    <exclude domain="file" path="episode_downloads/" />
+    <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
+</full-backup-content>

@@ -37,6 +37,31 @@ import workmanager_apple
         result(state == .charging || state == .full)
         return
       }
+      if call.method == "excludeFromBackup" {
+        guard
+          let arguments = call.arguments as? [String: Any],
+          let path = arguments["path"] as? String
+        else {
+          result(FlutterError(code: "bad_arguments", message: "path", details: nil))
+          return
+        }
+        var url = URL(fileURLWithPath: path, isDirectory: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        do {
+          try url.setResourceValues(values)
+          result(nil)
+        } catch {
+          result(
+            FlutterError(
+              code: "backup_exclusion_failed",
+              message: error.localizedDescription,
+              details: nil
+            )
+          )
+        }
+        return
+      }
       guard call.method == "availableBytes" else {
         result(FlutterMethodNotImplemented)
         return

@@ -126,6 +126,12 @@ class _MemoryFileStore implements DownloadFileStore {
   Future<String> downloadsDirectory() async => '/downloads';
 
   @override
+  Future<List<String>> list(String directory) async => [
+    for (final path in _files.keys)
+      if (path.startsWith('$directory/')) path.substring(directory.length + 1),
+  ];
+
+  @override
   Future<void> delete(String path) async => _files.remove(path);
 
   @override

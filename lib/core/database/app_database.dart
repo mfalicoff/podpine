@@ -563,9 +563,12 @@ class AppDatabase extends _$AppDatabase {
     episodeRows,
   )..where((row) => row.id.equals(episodeId))).getSingleOrNull();
 
-  Stream<List<DownloadJobRecord>> watchDownloadJobs() => (select(
-    downloadJobRows,
-  )..orderBy([(job) => OrderingTerm.desc(job.updatedAt)])).watch();
+  /// Download jobs for screens: tombstones of removed downloads left out.
+  Stream<List<DownloadJobRecord>> watchDownloadJobs() =>
+      (select(downloadJobRows)
+            ..where((job) => job.state.equals('dismissed').not())
+            ..orderBy([(job) => OrderingTerm.desc(job.updatedAt)]))
+          .watch();
 
   Future<List<DownloadJobRecord>> downloadJobs() =>
       select(downloadJobRows).get();

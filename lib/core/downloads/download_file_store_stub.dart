@@ -13,6 +13,9 @@ abstract interface class DownloadFileStore {
   Future<DownloadByteSink> open(String path, {required bool append});
   Future<void> move(String from, String to);
   Future<void> delete(String path);
+
+  /// File names (not paths) directly inside [directory].
+  Future<List<String>> list(String directory);
 }
 
 class DeviceDownloadFileStore implements DownloadFileStore {
@@ -26,6 +29,9 @@ class DeviceDownloadFileStore implements DownloadFileStore {
 
   @override
   Future<void> delete(String path) async => _unsupported();
+
+  @override
+  Future<List<String>> list(String directory) async => _unsupported();
 
   @override
   Future<bool> exists(String path) async => _unsupported();

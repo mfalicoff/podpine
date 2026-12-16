@@ -109,9 +109,18 @@ final playerControllerProvider = ChangeNotifierProvider<PlayerController>((
   ref.listen(queueProvider, (_, queue) {
     queue.whenData(controller.syncQueue);
   }, fireImmediately: true);
-  ref.listen(downloadJobsProvider, (_, jobs) {
-    jobs.whenData(controller.syncDownloadJobs);
-  }, fireImmediately: true);
+  void syncDownloads() => ref
+      .read(downloadJobsProvider)
+      .whenData(
+        (jobs) => controller.syncDownloadJobs(
+          jobs,
+          resolve: ref.read(downloadManagerProvider).resolvePath,
+        ),
+      );
+  ref.listen(downloadJobsProvider, (_, _) => syncDownloads());
+  // The downloads directory becomes known once the manager initialises.
+  ref.listen(downloadManagerProvider, (_, _) => syncDownloads());
+  syncDownloads();
   ref.onDispose(() {
     if (identical(app.activeEpisodeId, activeEpisodeId)) {
       app.activeEpisodeId = null;

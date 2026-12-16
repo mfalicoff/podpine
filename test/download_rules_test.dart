@@ -162,7 +162,7 @@ void main() {
     final job = await _waitForState(database, 11, DownloadState.failed);
 
     expect(job.error, contains('Not enough free storage'));
-    expect(await files.exists(job.filePath), isFalse);
+    expect(await files.exists(_at(job.filePath)), isFalse);
   });
 
   test(
@@ -268,7 +268,7 @@ void main() {
       await manager.initialize();
       final failed = await _waitForState(database, 11, DownloadState.failed);
       expect(failed.attempts, 1);
-      expect(files.data(failed.partialPath), [1, 2]);
+      expect(files.data(_at(failed.partialPath)), [1, 2]);
 
       now = now.add(const Duration(minutes: 2));
       await manager.evaluateRules();
@@ -279,10 +279,270 @@ void main() {
       );
 
       expect(requests, 2);
-      expect(files.data(completed.filePath), [1, 2, 3, 4]);
-      expect(await files.exists(completed.partialPath), isFalse);
+      expect(files.data(_at(completed.filePath)), [1, 2, 3, 4]);
+      expect(await files.exists(_at(completed.partialPath)), isFalse);
     },
   );
+
+  group('audit fixes', () {
+    Future<void> automaticRules({int limit = 2, bool wifiOnly = false}) =>
+        database.setDownloadPreferences(
+          DownloadRuleSettings(
+            automatic: true,
+            episodeLimit: limit,
+            wifiOnly: wifiOnly,
+            storageFloorBytes: 0,
+          ).toGlobalCompanion(),
+        );
+
+    test('a removed download is not fetched again automatically', () async {
+      await database.upsertEpisodes([_episode(11, DateTime.utc(2026, 8, 11))]);
+      await automaticRules();
+      var requests = 0;
+      final manager = _manager(
+        database,
+        files,
+        clientFactory: () => _Client((_) async {
+          requests++;
+          return _response([1, 2, 3]);
+        }),
+      );
+      addTearDown(manager.dispose);
+      await manager.initialize();
+      await _waitForState(database, 11, DownloadState.completed);
+
+      await manager.delete(11);
+      await manager.evaluateRules();
+      await pumpEventQueue();
+
+      expect(requests, 1);
+      expect(
+        (await database.downloadJob(11))!.downloadState,
+        DownloadState.dismissed,
+      );
+
+      // Downloading it by hand brings it back.
+      await manager.start((await database.episodeById(11))!);
+      await _waitForState(database, 11, DownloadState.completed);
+      expect(requests, 2);
+    });
+
+    test('rules leave a download the listener paused', () async {
+      await database.upsertEpisodes([_episode(11, DateTime.utc(2026, 8, 11))]);
+      await automaticRules();
+      await database.upsertDownloadJob(
+        DownloadJobRowsCompanion.insert(
+          episodeId: const Value(11),
+          sourceUrl: 'https://media.test/episode-11.mp3',
+          filePath: 'episode-11.mp3',
+          partialPath: 'episode-11.mp3.part',
+          state: DownloadState.paused.name,
+          automatic: const Value(true),
+          createdAt: DateTime.utc(2026, 8, 11),
+          updatedAt: DateTime.utc(2026, 8, 11),
+        ),
+      );
+      var requests = 0;
+      final manager = _manager(
+        database,
+        files,
+        clientFactory: () => _Client((_) async {
+          requests++;
+          return _response([1, 2, 3]);
+        }),
+      );
+      addTearDown(manager.dispose);
+      await manager.initialize();
+      await pumpEventQueue();
+
+      expect(requests, 0);
+      expect(
+        (await database.downloadJob(11))!.downloadState,
+        DownloadState.paused,
+      );
+    });
+
+    test('an episode the listener started is never pruned', () async {
+      await database.upsertEpisodes([
+        _episode(11, DateTime.utc(2026, 8, 11)),
+        _episode(12, DateTime.utc(2026, 8, 12)),
+      ]);
+      await automaticRules(limit: 1);
+      for (final id in [11, 12]) {
+        await _insertCompletedJob(database, id);
+        files.put('/downloads/episode-$id.mp3', [1, 2, 3]);
+      }
+      await database.updateDownloadJob(
+        11,
+        const DownloadJobRowsCompanion(automatic: Value(true)),
+      );
+      await database.setPosition(11, const Duration(minutes: 5));
+      final manager = _manager(database, files);
+      addTearDown(manager.dispose);
+
+      await manager.initialize();
+
+      expect(
+        (await database.downloadJob(11))!.downloadState,
+        DownloadState.completed,
+      );
+    });
+
+    test(
+      'old absolute paths move to file names and orphans are swept',
+      () async {
+        await database.upsertEpisodes([
+          _episode(11, DateTime.utc(2026, 8, 11)),
+        ]);
+        await database.upsertDownloadJob(
+          DownloadJobRowsCompanion.insert(
+            episodeId: const Value(11),
+            sourceUrl: 'https://media.test/episode-11.mp3',
+            // The container path from before an iOS update.
+            filePath: '/old/container/episode_downloads/episode-11.mp3',
+            partialPath: '/old/container/episode_downloads/episode-11.mp3.part',
+            state: DownloadState.completed.name,
+            bytesDownloaded: const Value(3),
+            totalBytes: const Value(3),
+            createdAt: DateTime.utc(2026, 8, 11),
+            updatedAt: DateTime.utc(2026, 8, 11),
+          ),
+        );
+        await database.setDownloaded(11, true);
+        files
+          ..put('/downloads/episode-11.mp3', [1, 2, 3])
+          ..put('/downloads/episode-99.mp3', [9, 9])
+          ..put('/downloads/episode-98.mp3.part', [9]);
+        final manager = _manager(database, files);
+        addTearDown(manager.dispose);
+
+        await manager.initialize();
+
+        final job = (await database.downloadJob(11))!;
+        expect(job.filePath, 'episode-11.mp3');
+        expect(job.downloadState, DownloadState.completed);
+        expect(manager.resolvePath(job.filePath), '/downloads/episode-11.mp3');
+        expect(await files.exists('/downloads/episode-99.mp3'), isFalse);
+        expect(await files.exists('/downloads/episode-98.mp3.part'), isFalse);
+        expect(await files.exists('/downloads/episode-11.mp3'), isTrue);
+      },
+    );
+
+    test('no more than three transfers run at once', () async {
+      await database.upsertEpisodes([
+        for (var id = 11; id <= 15; id++)
+          _episode(id, DateTime.utc(2026, 8, id)),
+      ]);
+      final release = Completer<void>();
+      var running = 0;
+      var peak = 0;
+      final manager = _manager(
+        database,
+        files,
+        clientFactory: () => _Client((_) async {
+          running++;
+          if (running > peak) peak = running;
+          await release.future;
+          running--;
+          return _response([1, 2, 3]);
+        }),
+      );
+      addTearDown(manager.dispose);
+      for (var id = 11; id <= 15; id++) {
+        await manager.start((await database.episodeById(id))!);
+      }
+      await pumpEventQueue();
+      expect(peak, DownloadManager.maxConcurrentTransfers);
+
+      release.complete();
+      for (var id = 11; id <= 15; id++) {
+        await _waitForState(database, id, DownloadState.completed);
+      }
+      expect(peak, DownloadManager.maxConcurrentTransfers);
+    });
+
+    test('starting twice at once runs one transfer', () async {
+      await database.upsertEpisodes([_episode(11, DateTime.utc(2026, 8, 11))]);
+      var requests = 0;
+      final manager = _manager(
+        database,
+        files,
+        clientFactory: () => _Client((_) async {
+          requests++;
+          return _response([1, 2, 3]);
+        }),
+      );
+      addTearDown(manager.dispose);
+      final episode = (await database.episodeById(11))!;
+
+      await Future.wait([manager.start(episode), manager.start(episode)]);
+      await _waitForState(database, 11, DownloadState.completed);
+
+      expect(requests, 1);
+    });
+
+    test('a URL without an extension is named from the media type', () async {
+      await database.upsertEpisodes([
+        _episode(11, DateTime.utc(2026, 8, 11)).copyWith(
+          audioUrl: const Value('https://media.test/stream/episode-11'),
+        ),
+      ]);
+      final manager = _manager(
+        database,
+        files,
+        clientFactory: () => _Client(
+          (_) async => _response(
+            [1, 2, 3],
+            headers: const {'content-type': 'audio/mpeg; charset=binary'},
+          ),
+        ),
+      );
+      addTearDown(manager.dispose);
+
+      await manager.start((await database.episodeById(11))!);
+      final job = await _waitForState(database, 11, DownloadState.completed);
+
+      expect(job.filePath, 'episode-11.mp3');
+      expect(files.data('/downloads/episode-11.mp3'), [1, 2, 3]);
+    });
+
+    test('automatic retries stop after the attempt limit', () async {
+      await database.upsertEpisodes([_episode(11, DateTime.utc(2026, 8, 11))]);
+      await automaticRules();
+      await database.upsertDownloadJob(
+        DownloadJobRowsCompanion.insert(
+          episodeId: const Value(11),
+          sourceUrl: 'https://media.test/episode-11.mp3',
+          filePath: 'episode-11.mp3',
+          partialPath: 'episode-11.mp3.part',
+          state: DownloadState.failed.name,
+          automatic: const Value(true),
+          attempts: const Value(DownloadManager.maxAutomaticAttempts - 1),
+          nextAttemptAt: Value(DateTime.utc(2000)),
+          createdAt: DateTime.utc(2026, 8, 11),
+          updatedAt: DateTime.utc(2026, 8, 11),
+        ),
+      );
+      var requests = 0;
+      final manager = _manager(
+        database,
+        files,
+        clientFactory: () => _Client((_) async {
+          requests++;
+          return _response(const [], status: 404);
+        }),
+      );
+      addTearDown(manager.dispose);
+
+      await manager.initialize();
+      final job = await _waitForState(database, 11, DownloadState.failed);
+      await manager.evaluateRules();
+      await pumpEventQueue();
+
+      expect(job.nextAttemptAt, isNull);
+      expect(requests, 1);
+    });
+  });
 }
 
 DownloadManager _manager(
@@ -417,6 +677,12 @@ class _MemoryFileStore implements DownloadFileStore {
   Future<String> downloadsDirectory() async => '/downloads';
 
   @override
+  Future<List<String>> list(String directory) async => [
+    for (final path in _files.keys)
+      if (path.startsWith('$directory/')) path.substring(directory.length + 1),
+  ];
+
+  @override
   Future<void> delete(String path) async => _files.remove(path);
 
   @override
@@ -451,3 +717,5 @@ class _MemorySink implements DownloadByteSink {
   @override
   Future<void> flush() async {}
 }
+
+String _at(String stored) => '/downloads/${stored.split('/').last}';

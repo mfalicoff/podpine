@@ -109,7 +109,12 @@ enum DownloadState {
   downloading,
   paused,
   completed,
-  failed;
+  failed,
+
+  /// The listener removed this download. The row stays as a tombstone so
+  /// automatic downloads do not fetch the episode again; starting it by hand
+  /// clears it. Hidden from every screen.
+  dismissed;
 
   static DownloadState parse(String value) => values.firstWhere(
     (state) => state.name == value,

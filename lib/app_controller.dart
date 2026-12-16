@@ -709,32 +709,11 @@ class AppController extends ChangeNotifier {
     if (restoreAsUnplayed) await setCompleted(episode, false);
   }
 
-  Future<void> setDownloaded(EpisodeRecord episode, bool downloaded) async {
-    await database.setDownloaded(episode.id, downloaded);
-    final currentBackend = backend;
-    final downloadBackend = currentBackend is EpisodeDownloadBackend
-        ? currentBackend as EpisodeDownloadBackend
-        : null;
-    if (downloadBackend != null && userId != null && episode.id > 0) {
-      try {
-        await downloadBackend.setEpisodeDownloaded(
-          userId!,
-          episode.id,
-          downloaded,
-        );
-        return;
-      } catch (_) {
-        // The durable mutation below preserves the optimistic local change.
-      }
-    }
-    if (episode.id > 0) {
-      await _enqueueMutation('downloaded', episode.id, {'value': downloaded});
-      error = downloaded
-          ? 'Download requested offline.'
-          : 'Download removal saved offline.';
-      notifyListeners();
-    }
-  }
+  /// Records that the episode's audio is (or is no longer) on this device.
+  /// Local only: Pinepods' "downloaded" endpoints make the *server* download
+  /// or delete its own copy, which a phone download must never do.
+  Future<void> setDownloaded(EpisodeRecord episode, bool downloaded) =>
+      database.setDownloaded(episode.id, downloaded);
 
   Future<void> disconnect() async {
     await credentials.clear();

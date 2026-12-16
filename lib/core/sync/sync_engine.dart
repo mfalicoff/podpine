@@ -287,20 +287,8 @@ class SyncEngine {
             await database.acknowledgeQueue(result.order);
             break;
           case 'downloaded':
-            if (episodeId == null) {
-              throw const FormatException('Download mutation has no episode.');
-            }
-            final downloadBackend = backend is EpisodeDownloadBackend
-                ? backend as EpisodeDownloadBackend
-                : null;
-            if (downloadBackend == null) {
-              throw UnsupportedError('Episode downloads are unavailable.');
-            }
-            await downloadBackend.setEpisodeDownloaded(
-              userId,
-              episodeId,
-              payload['value'] == true,
-            );
+            // Queued by older versions, which mirrored phone downloads to
+            // the server's own downloads. Dropped: see setDownloaded.
             break;
           case 'podcast_subscribe':
             final podcast = RemotePodcast.fromJson(payload);

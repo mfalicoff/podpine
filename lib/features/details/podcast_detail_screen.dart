@@ -775,7 +775,7 @@ class _DownloadControls extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = job?.downloadState;
     final (icon, label, action) = switch (state) {
-      null => (
+      null || DownloadState.dismissed => (
         Icons.download_rounded,
         context.l10n.download,
         () => startDownloadWithCellularConfirmation(context, ref, episode),

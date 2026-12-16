@@ -283,7 +283,7 @@ class EpisodeTile extends ConsumerWidget {
   ) {
     final state = job?.downloadState;
     return switch (state) {
-      null => [
+      null || DownloadState.dismissed => [
         PopupMenuItem(value: 'download', child: Text(context.l10n.download)),
       ],
       DownloadState.queued || DownloadState.downloading => [

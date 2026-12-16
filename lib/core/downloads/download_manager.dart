@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:collection';
+
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
@@ -43,6 +45,16 @@ class DownloadManager extends ChangeNotifier {
   final int storageReserveBytes;
   final DiagnosticReporter diagnostics;
   final Map<int, _ActiveDownload> _active = <int, _ActiveDownload>{};
+  final Set<int> _starting = <int>{};
+  final Queue<Completer<void>> _waitingForSlot = Queue<Completer<void>>();
+  int _transfers = 0;
+  String? _directory;
+
+  /// Transfers that run at once; the rest wait their turn, queued.
+  static const maxConcurrentTransfers = 3;
+
+  /// Failed automatic downloads stop retrying after this many attempts.
+  static const maxAutomaticAttempts = 8;
   StreamSubscription<List<EpisodeRecord>>? _episodeSubscription;
   Timer? _policyTimer;
   DateTime? _policyDeadline;
@@ -56,17 +68,50 @@ class DownloadManager extends ChangeNotifier {
   DownloadStorageSnapshot? get storageSnapshot => _storageSnapshot;
   bool get isLowStorage => _storageSnapshot?.isLowStorage ?? false;
 
+  /// The absolute path of a stored download path. Jobs store bare file names
+  /// because the app container moves on iOS updates and restores; older rows
+  /// stored absolute paths, so only the file name is used either way. Null
+  /// until [initialize] has found the downloads directory.
+  String? resolvePath(String stored) {
+    final directory = _directory;
+    return directory == null ? null : '$directory/${_fileName(stored)}';
+  }
+
+  Future<String> _path(String stored) async {
+    final directory = _directory ??= await files.downloadsDirectory();
+    return '$directory/${_fileName(stored)}';
+  }
+
+  static String _fileName(String path) => path.split('/').last;
+
   Future<void> initialize() async {
-    for (final job in await database.downloadJobs()) {
+    _directory ??= await files.downloadsDirectory();
+    final known = <String>{};
+    for (var job in await database.downloadJobs()) {
+      if (job.filePath.contains('/') || job.partialPath.contains('/')) {
+        await database.updateDownloadJob(
+          job.episodeId,
+          DownloadJobRowsCompanion(
+            filePath: Value(_fileName(job.filePath)),
+            partialPath: Value(_fileName(job.partialPath)),
+          ),
+        );
+        job = (await database.downloadJob(job.episodeId))!;
+      }
       final episode = await database.episodeById(job.episodeId);
       if (episode == null) {
         await _deleteFiles(job);
         await database.deleteDownloadJob(job.episodeId);
         continue;
       }
+      if (job.downloadState == DownloadState.dismissed) continue;
+      known
+        ..add(job.filePath)
+        ..add(job.partialPath);
       if (job.downloadState == DownloadState.completed) {
-        final exists = await files.exists(job.filePath);
-        final length = exists ? await files.length(job.filePath) : 0;
+        final path = await _path(job.filePath);
+        final exists = await files.exists(path);
+        final length = exists ? await files.length(path) : 0;
         final valid =
             exists &&
             length > 0 &&
@@ -91,17 +136,22 @@ class DownloadManager extends ChangeNotifier {
         continue;
       }
 
-      final partialExists = await files.exists(job.partialPath);
-      final partialLength = partialExists
-          ? await files.length(job.partialPath)
-          : 0;
+      final partialPath = await _path(job.partialPath);
+      final partialExists = await files.exists(partialPath);
+      final partialLength = partialExists ? await files.length(partialPath) : 0;
+      final interrupted =
+          job.downloadState == DownloadState.downloading ||
+          job.downloadState == DownloadState.queued;
       await database.updateDownloadJob(
         job.episodeId,
         DownloadJobRowsCompanion(
+          // Automatic downloads cut off by the app closing pick up again by
+          // themselves; ones the listener started wait for them.
           state: Value(
-            job.downloadState == DownloadState.downloading ||
-                    job.downloadState == DownloadState.queued
-                ? DownloadState.paused.name
+            interrupted
+                ? (job.automatic
+                      ? DownloadState.queued.name
+                      : DownloadState.paused.name)
                 : job.state,
           ),
           bytesDownloaded: Value(partialLength),
@@ -109,11 +159,25 @@ class DownloadManager extends ChangeNotifier {
         ),
       );
     }
+    await _sweepOrphans(known);
     _episodeSubscription = database.watchAllEpisodes().listen(
       (_) => unawaited(evaluateRules()),
     );
     await evaluateRules();
     await refreshStorageSnapshot();
+  }
+
+  /// Deletes files in the downloads directory that no job owns: left by a
+  /// crash, an unsubscribe, a disconnect or an older version.
+  Future<void> _sweepOrphans(Set<String> known) async {
+    try {
+      final directory = _directory ??= await files.downloadsDirectory();
+      for (final name in await files.list(directory)) {
+        if (!known.contains(name)) await files.delete('$directory/$name');
+      }
+    } catch (_) {
+      // Best effort; the next launch tries again.
+    }
   }
 
   Future<bool> requiresCellularConfirmation() async {
@@ -129,7 +193,29 @@ class DownloadManager extends ChangeNotifier {
     bool automatic = false,
     int? storageFloorBytes,
   }) async {
-    if (_disposed || _active.containsKey(episode.id)) return;
+    if (_disposed ||
+        _active.containsKey(episode.id) ||
+        !_starting.add(episode.id)) {
+      return;
+    }
+    try {
+      await _start(
+        episode,
+        allowCellular: allowCellular,
+        automatic: automatic,
+        storageFloorBytes: storageFloorBytes,
+      );
+    } finally {
+      _starting.remove(episode.id);
+    }
+  }
+
+  Future<void> _start(
+    EpisodeRecord episode, {
+    required bool allowCellular,
+    required bool automatic,
+    int? storageFloorBytes,
+  }) async {
     if (!automatic && !allowCellular && await requiresCellularConfirmation()) {
       throw const CellularDownloadConfirmationRequired();
     }
@@ -150,9 +236,8 @@ class DownloadManager extends ChangeNotifier {
     if (current?.downloadState == DownloadState.completed) return;
 
     if (current == null) {
-      final directory = await files.downloadsDirectory();
       final extension = _fileExtension(episode.audioUrl);
-      final filePath = '$directory/episode-${episode.id}$extension';
+      final filePath = 'episode-${episode.id}$extension';
       await database.upsertDownloadJob(
         DownloadJobRowsCompanion.insert(
           episodeId: Value(episode.id),
@@ -171,7 +256,16 @@ class DownloadManager extends ChangeNotifier {
         DownloadJobRowsCompanion(
           state: Value(DownloadState.queued.name),
           error: const Value(null),
-          automatic: Value(automatic || current.automatic),
+          // Starting a removed download again by hand makes it the
+          // listener's own: automatic rules no longer prune it.
+          automatic: Value(
+            current.downloadState == DownloadState.dismissed
+                ? automatic
+                : automatic || current.automatic,
+          ),
+          attempts: current.downloadState == DownloadState.dismissed
+              ? const Value(0)
+              : const Value.absent(),
           nextAttemptAt: const Value(null),
           updatedAt: Value(DateTime.now().toUtc()),
         ),
@@ -179,7 +273,11 @@ class DownloadManager extends ChangeNotifier {
     }
     await database.setDownloaded(episode.id, false);
 
-    final active = _ActiveDownload(_clientFactory(), effectiveFloor);
+    final active = _ActiveDownload(
+      _clientFactory(),
+      effectiveFloor,
+      automatic: automatic,
+    );
     _active[episode.id] = active;
     await diagnostics.breadcrumb(
       DiagnosticArea.download,
@@ -216,11 +314,15 @@ class DownloadManager extends ChangeNotifier {
 
   Future<void> retry(int episodeId) => resume(episodeId);
 
-  Future<void> cancel(int episodeId) => _remove(episodeId);
+  /// Stops and removes a download the listener no longer wants. Automatic
+  /// downloads will not fetch the episode again.
+  Future<void> cancel(int episodeId) => _remove(episodeId, dismiss: true);
 
-  Future<void> delete(int episodeId) => _remove(episodeId);
+  /// Removes a download the listener no longer wants. Automatic downloads
+  /// will not fetch the episode again.
+  Future<void> delete(int episodeId) => _remove(episodeId, dismiss: true);
 
-  Future<void> _remove(int episodeId) async {
+  Future<void> _remove(int episodeId, {bool dismiss = false}) async {
     final active = _active[episodeId];
     if (active != null) {
       active.command = _DownloadCommand.cancel;
@@ -228,7 +330,20 @@ class DownloadManager extends ChangeNotifier {
     }
     final job = await database.downloadJob(episodeId);
     if (job != null) await _deleteFiles(job);
-    await database.deleteDownloadJob(episodeId);
+    if (dismiss && job != null) {
+      await database.updateDownloadJob(
+        episodeId,
+        DownloadJobRowsCompanion(
+          state: Value(DownloadState.dismissed.name),
+          bytesDownloaded: const Value(0),
+          error: const Value(null),
+          nextAttemptAt: const Value(null),
+          updatedAt: Value(DateTime.now().toUtc()),
+        ),
+      );
+    } else {
+      await database.deleteDownloadJob(episodeId);
+    }
     final episode = await database.episodeById(episodeId);
     if (episode != null) await _setDownloaded(episode, false);
     await refreshStorageSnapshot();
@@ -310,7 +425,7 @@ class DownloadManager extends ChangeNotifier {
         skippedUnsafeCount++;
         continue;
       }
-      await _remove(item.episode.id);
+      await _remove(item.episode.id, dismiss: true);
       deletedCount++;
       reclaimedBytes += item.sizeBytes;
     }
@@ -322,12 +437,39 @@ class DownloadManager extends ChangeNotifier {
     );
   }
 
+  Future<void> _acquireTransferSlot() async {
+    if (_transfers < maxConcurrentTransfers) {
+      _transfers++;
+      return;
+    }
+    final turn = Completer<void>();
+    _waitingForSlot.add(turn);
+    await turn.future;
+  }
+
+  void _releaseTransferSlot() {
+    if (_waitingForSlot.isNotEmpty) {
+      _waitingForSlot.removeFirst().complete();
+    } else {
+      _transfers--;
+    }
+  }
+
   Future<void> _run(int episodeId, _ActiveDownload active) async {
+    await _acquireTransferSlot();
+    try {
+      await _transfer(episodeId, active);
+    } finally {
+      _releaseTransferSlot();
+    }
+  }
+
+  Future<void> _transfer(int episodeId, _ActiveDownload active) async {
     DownloadByteSink? sink;
     int? responseStatus;
     try {
       var job = await database.downloadJob(episodeId);
-      if (job == null || active.command == _DownloadCommand.cancel) return;
+      if (job == null || active.command != _DownloadCommand.none) return;
       await database.updateDownloadJob(
         episodeId,
         DownloadJobRowsCompanion(
@@ -337,8 +479,9 @@ class DownloadManager extends ChangeNotifier {
         ),
       );
 
-      var offset = await files.exists(job.partialPath)
-          ? await files.length(job.partialPath)
+      var partialPath = await _path(job.partialPath);
+      var offset = await files.exists(partialPath)
+          ? await files.length(partialPath)
           : 0;
       var response = await _send(job, offset, active.client);
       responseStatus = response.statusCode;
@@ -370,7 +513,7 @@ class DownloadManager extends ChangeNotifier {
           await _complete(job, offset);
           return;
         }
-        await files.delete(job.partialPath);
+        await files.delete(partialPath);
         offset = 0;
         response = await _send(job, 0, active.client);
         responseStatus = response.statusCode;
@@ -387,15 +530,33 @@ class DownloadManager extends ChangeNotifier {
       var append = offset > 0 && response.statusCode == 206;
       if (append && _rangeStart(response.headers['content-range']) != offset) {
         await response.stream.drain<void>();
-        await files.delete(job.partialPath);
+        await files.delete(partialPath);
         offset = 0;
         response = await _send(job, 0, active.client);
         responseStatus = response.statusCode;
         append = false;
       } else if (offset > 0 && response.statusCode == 200) {
-        await files.delete(job.partialPath);
+        await files.delete(partialPath);
         offset = 0;
         append = false;
+      }
+
+      // A URL without an extension: name the file after the media type, so
+      // the platform players recognise it.
+      if (offset == 0 && job.filePath.endsWith('.media')) {
+        final extension = _extensionForType(response.headers['content-type']);
+        if (extension != null) {
+          final filePath = 'episode-$episodeId$extension';
+          await database.updateDownloadJob(
+            episodeId,
+            DownloadJobRowsCompanion(
+              filePath: Value(filePath),
+              partialPath: Value('$filePath.part'),
+            ),
+          );
+          job = (await database.downloadJob(episodeId))!;
+          partialPath = await _path(job.partialPath);
+        }
       }
 
       final contentLength = response.contentLength;
@@ -421,12 +582,24 @@ class DownloadManager extends ChangeNotifier {
         ),
       );
 
-      sink = await files.open(job.partialPath, append: append);
+      sink = await files.open(partialPath, append: append);
       var downloaded = offset;
       var lastPersisted = offset;
       var lastPersistedAt = DateTime.now();
+      var lastNetworkCheck = DateTime.now();
       await for (final chunk in response.stream) {
         if (active.command != _DownloadCommand.none) break;
+        if (active.automatic &&
+            DateTime.now().difference(lastNetworkCheck) >=
+                networkCheckInterval) {
+          lastNetworkCheck = DateTime.now();
+          if (!await _automaticAllowedNow(episodeId)) {
+            // Wi-Fi went away under a Wi-Fi-only rule: stop, and let the
+            // rules start it again on an allowed network.
+            active.command = _DownloadCommand.defer;
+            break;
+          }
+        }
         final bytes = Uint8List.fromList(chunk);
         sink.add(bytes);
         downloaded += bytes.length;
@@ -449,6 +622,17 @@ class DownloadManager extends ChangeNotifier {
       await sink.close();
       sink = null;
 
+      if (active.command == _DownloadCommand.defer) {
+        await database.updateDownloadJob(
+          episodeId,
+          DownloadJobRowsCompanion(
+            state: Value(DownloadState.queued.name),
+            bytesDownloaded: Value(downloaded),
+            updatedAt: Value(DateTime.now().toUtc()),
+          ),
+        );
+        return;
+      }
       if (active.command == _DownloadCommand.pause ||
           active.command == _DownloadCommand.cancel) {
         await diagnostics.breadcrumb(
@@ -477,14 +661,18 @@ class DownloadManager extends ChangeNotifier {
             ? error.message
             : 'Download failed. Check your connection and retry.';
         final partial = await database.downloadJob(episodeId);
-        final length =
-            partial != null && await files.exists(partial.partialPath)
-            ? await files.length(partial.partialPath)
+        final partialPath = partial == null
+            ? null
+            : await _path(partial.partialPath);
+        final length = partialPath != null && await files.exists(partialPath)
+            ? await files.length(partialPath)
             : 0;
-        final attempts = partial?.automatic == true
+        final automatic = partial?.automatic == true;
+        final attempts = automatic
             ? (partial?.attempts ?? 0) + 1
             : (partial?.attempts ?? 0);
-        final nextAttemptAt = partial?.automatic == true
+        final givingUp = automatic && attempts >= maxAutomaticAttempts;
+        final nextAttemptAt = automatic && !givingUp
             ? _now().toUtc().add(_retryDelay(attempts))
             : null;
         await database.updateDownloadJob(
@@ -498,19 +686,24 @@ class DownloadManager extends ChangeNotifier {
             updatedAt: Value(DateTime.now().toUtc()),
           ),
         );
-        await diagnostics.failure(
-          DiagnosticArea.download,
-          'transfer',
-          error,
-          stackTrace,
-          data: {
-            'automatic': partial?.automatic ?? false,
-            'attempts': attempts,
-            'retry_scheduled': nextAttemptAt != null,
-            'http_status_family': httpStatusFamily(responseStatus),
-            'bytes_bucket': downloadBytesBucket(length),
-          },
-        );
+        // Automatic retries of the same failure are reported once, and again
+        // when they give up.
+        if (!automatic || attempts == 1 || givingUp) {
+          await diagnostics.failure(
+            DiagnosticArea.download,
+            'transfer',
+            error,
+            stackTrace,
+            data: {
+              'automatic': automatic,
+              'attempts': attempts,
+              'retry_scheduled': nextAttemptAt != null,
+              'http_status_family': httpStatusFamily(responseStatus),
+              'bytes_bucket': downloadBytesBucket(length),
+              'gave_up': givingUp,
+            },
+          );
+        }
         if (nextAttemptAt != null) _schedulePolicyAt(nextAttemptAt);
       }
     } finally {
@@ -550,10 +743,11 @@ class DownloadManager extends ChangeNotifier {
     int bytes, {
     int? totalBytes,
   }) async {
-    if (!await files.exists(job.partialPath) || bytes <= 0) {
+    final partialPath = await _path(job.partialPath);
+    if (!await files.exists(partialPath) || bytes <= 0) {
       throw const DownloadException('The downloaded media file was empty.');
     }
-    final actualLength = await files.length(job.partialPath);
+    final actualLength = await files.length(partialPath);
     final expected = totalBytes ?? job.totalBytes;
     if (actualLength != bytes ||
         (expected != null && actualLength != expected)) {
@@ -561,7 +755,7 @@ class DownloadManager extends ChangeNotifier {
         'The downloaded media file was incomplete.',
       );
     }
-    await files.move(job.partialPath, job.filePath);
+    await files.move(partialPath, await _path(job.filePath));
     await database.updateDownloadJob(
       job.episodeId,
       DownloadJobRowsCompanion(
@@ -674,21 +868,34 @@ class DownloadManager extends ChangeNotifier {
       final selected = candidates.take(settings.episodeLimit).toList();
       for (final episode in candidates.skip(settings.episodeLimit)) {
         final job = jobs[episode.id];
-        if (job?.automatic == true && !_active.containsKey(episode.id)) {
-          await delete(episode.id);
+        // Never prune an episode the listener has started.
+        if (job?.automatic == true &&
+            job?.downloadState != DownloadState.dismissed &&
+            episode.positionSeconds == 0 &&
+            !_active.containsKey(episode.id)) {
+          await _remove(episode.id);
         }
       }
       for (final episode in selected) {
         final job = jobs[episode.id];
-        if (job?.downloadState == DownloadState.completed ||
-            _active.containsKey(episode.id)) {
-          continue;
-        }
-        if (job?.downloadState == DownloadState.failed &&
-            job?.nextAttemptAt != null &&
-            job!.nextAttemptAt!.isAfter(now)) {
-          _schedulePolicyAt(job.nextAttemptAt!);
-          continue;
+        if (_active.containsKey(episode.id)) continue;
+        switch (job?.downloadState) {
+          // Done, removed by the listener, or paused by the listener.
+          case DownloadState.completed ||
+              DownloadState.dismissed ||
+              DownloadState.paused:
+            continue;
+          case DownloadState.failed:
+            final retryAt = job!.nextAttemptAt;
+            // A manual failure, or an automatic one that gave up, waits for
+            // the listener's retry.
+            if (retryAt == null) continue;
+            if (retryAt.isAfter(now)) {
+              _schedulePolicyAt(retryAt);
+              continue;
+            }
+          case null || DownloadState.queued || DownloadState.downloading:
+            break;
         }
         await start(
           episode,
@@ -726,7 +933,7 @@ class DownloadManager extends ChangeNotifier {
         case PlayedDownloadRetention.never:
           continue;
         case PlayedDownloadRetention.immediate:
-          await delete(episode.id);
+          await _remove(episode.id);
         case PlayedDownloadRetention.delayed:
           final playedAt = job.playedAt?.toUtc() ?? now;
           if (job.playedAt == null) {
@@ -739,7 +946,7 @@ class DownloadManager extends ChangeNotifier {
             Duration(hours: settings.retentionDelayHours),
           );
           if (!deleteAt.isAfter(now)) {
-            await delete(episode.id);
+            await _remove(episode.id);
           } else {
             _schedulePolicyAt(deleteAt);
           }
@@ -773,9 +980,40 @@ class DownloadManager extends ChangeNotifier {
   }
 
   Future<void> _deleteFiles(DownloadJobRecord job) async {
-    await files.delete(job.partialPath);
-    await files.delete(job.filePath);
+    await files.delete(await _path(job.partialPath));
+    await files.delete(await _path(job.filePath));
   }
+
+  /// How often an automatic transfer checks that its rules still allow it.
+  static const networkCheckInterval = Duration(seconds: 10);
+
+  Future<bool> _automaticAllowedNow(int episodeId) async {
+    final episode = await database.episodeById(episodeId);
+    if (episode == null) return false;
+    final global =
+        (await database.downloadPreferences())?.settings ??
+        const DownloadRuleSettings();
+    final overrides = await database.podcastDownloadOverrides();
+    final settings = overrides[episode.podcastId]?.settings ?? global;
+    if (!settings.wifiOnly) return true;
+    final connections = await network.current();
+    return connections.contains(ConnectivityResult.wifi) ||
+        connections.contains(ConnectivityResult.ethernet);
+  }
+
+  static String? _extensionForType(String? contentType) =>
+      switch (contentType?.split(';').first.trim().toLowerCase()) {
+        'audio/mpeg' || 'audio/mp3' => '.mp3',
+        'audio/mp4' || 'audio/x-m4a' || 'audio/m4a' => '.m4a',
+        'audio/aac' || 'audio/x-aac' => '.aac',
+        'audio/ogg' || 'application/ogg' => '.ogg',
+        'audio/opus' => '.opus',
+        'audio/wav' || 'audio/x-wav' => '.wav',
+        'audio/flac' || 'audio/x-flac' => '.flac',
+        'video/mp4' => '.mp4',
+        'video/quicktime' => '.mov',
+        _ => null,
+      };
 
   static int? _rangeStart(String? contentRange) {
     final match = RegExp(r'^bytes (\d+)-\d+/').firstMatch(contentRange ?? '');
@@ -822,12 +1060,17 @@ class DownloadManager extends ChangeNotifier {
   }
 }
 
-enum _DownloadCommand { none, pause, cancel }
+enum _DownloadCommand { none, pause, cancel, defer }
 
 class _ActiveDownload {
-  _ActiveDownload(this.client, this.storageFloorBytes);
+  _ActiveDownload(
+    this.client,
+    this.storageFloorBytes, {
+    required this.automatic,
+  });
 
   final http.Client client;
   final int storageFloorBytes;
+  final bool automatic;
   _DownloadCommand command = _DownloadCommand.none;
 }

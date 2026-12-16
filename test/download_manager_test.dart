@@ -40,8 +40,8 @@ void main() {
     await manager.start((await database.episodeById(11))!);
     final job = await _waitForState(database, 11, DownloadState.completed);
 
-    expect(files.data(job.filePath), [1, 2, 3, 4]);
-    expect(await files.exists(job.partialPath), isFalse);
+    expect(files.data(_at(job.filePath)), [1, 2, 3, 4]);
+    expect(await files.exists(_at(job.partialPath)), isFalse);
     expect((await database.episodeById(11))!.downloaded, isTrue);
     expect(await database.completedDownloadPaths([11]), {11: job.filePath});
   });
@@ -75,7 +75,7 @@ void main() {
     await manager.resume(11);
     final job = await _waitForState(database, 11, DownloadState.completed);
 
-    expect(files.data(job.filePath), [1, 2, 3, 4]);
+    expect(files.data(_at(job.filePath)), [1, 2, 3, 4]);
     expect(job.bytesDownloaded, 4);
   });
 
@@ -122,8 +122,8 @@ void main() {
 
       final job = await database.downloadJob(11);
       expect(job!.downloadState, DownloadState.paused);
-      expect(await files.exists(job.partialPath), isTrue);
-      expect(await files.length(job.partialPath), greaterThan(0));
+      expect(await files.exists(_at(job.partialPath)), isTrue);
+      expect(await files.length(_at(job.partialPath)), greaterThan(0));
     },
   );
 
@@ -143,7 +143,7 @@ void main() {
     final job = await database.downloadJob(11);
 
     expect(job!.downloadState, DownloadState.failed);
-    expect(await files.exists(job.filePath), isFalse);
+    expect(await files.exists(_at(job.filePath)), isFalse);
     expect((await database.episodeById(11))!.downloaded, isFalse);
   });
 
@@ -196,7 +196,7 @@ void main() {
       final job = await _waitForState(database, 11, DownloadState.failed);
 
       expect(job.error, contains('Not enough free storage'));
-      expect(await files.exists(job.filePath), isFalse);
+      expect(await files.exists(_at(job.filePath)), isFalse);
       expect((await database.episodeById(11))!.downloaded, isFalse);
     },
   );
@@ -327,7 +327,10 @@ void main() {
 
       expect(result.deletedCount, 1);
       expect(result.reclaimedBytes, 4);
-      expect(await database.downloadJob(11), isNull);
+      expect(
+        (await database.downloadJob(11))!.downloadState,
+        DownloadState.dismissed,
+      );
       expect(await database.downloadJob(12), isNotNull);
       expect(await database.downloadJob(13), isNotNull);
       expect(await files.exists('/downloads/episode-13.mp3.part'), isTrue);
@@ -369,7 +372,12 @@ void main() {
       addTearDown(manager.dispose);
 
       await manager.cancel(11);
-      expect(await database.downloadJob(11), isNull);
+      // Kept as a tombstone, so automatic downloads leave it alone.
+      expect(
+        (await database.downloadJob(11))!.downloadState,
+        DownloadState.dismissed,
+      );
+      expect(await database.watchDownloadJobs().first, isEmpty);
       expect(await files.exists('/downloads/episode-11.mp3.part'), isFalse);
 
       await _insertJob(
@@ -382,7 +390,10 @@ void main() {
       await database.setDownloaded(11, true);
       await manager.delete(11);
 
-      expect(await database.downloadJob(11), isNull);
+      expect(
+        (await database.downloadJob(11))!.downloadState,
+        DownloadState.dismissed,
+      );
       expect(await files.exists('/downloads/episode-11.mp3'), isFalse);
       expect((await database.episodeById(11))!.downloaded, isFalse);
     },
@@ -509,6 +520,12 @@ class _MemoryFileStore implements DownloadFileStore {
   Future<String> downloadsDirectory() async => '/downloads';
 
   @override
+  Future<List<String>> list(String directory) async => [
+    for (final path in _files.keys)
+      if (path.startsWith('$directory/')) path.substring(directory.length + 1),
+  ];
+
+  @override
   Future<void> delete(String path) async => _files.remove(path);
 
   @override
@@ -543,3 +560,5 @@ class _MemorySink implements DownloadByteSink {
   @override
   Future<void> flush() async {}
 }
+
+String _at(String stored) => '/downloads/${stored.split('/').last}';
