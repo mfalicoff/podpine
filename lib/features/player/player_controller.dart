@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../core/database/app_database.dart';
+import '../../core/l10n.dart';
 import 'playback_options.dart';
 import 'podpine_audio_handler.dart';
 
@@ -92,7 +93,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
   final Map<int, PodcastPlaybackOverride> _podcastOverrides =
       <int, PodcastPlaybackOverride>{};
   SkipSilenceStrength skipSilence = SkipSilenceStrength.off;
-  String skipSilenceDiagnostics = 'Silence skipping is off.';
+  String skipSilenceDiagnostics = appStrings.silenceSkippingOff;
   DateTime? sleepTimerEndsAt;
   bool sleepAtEpisodeEnd = false;
   String? error;
@@ -253,7 +254,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     } catch (_) {
       if (!superseded()) {
         isPlaying = false;
-        error = 'This episode could not be played.';
+        error = appStrings.episodeCouldNotPlay;
         errorCanRetry = true;
       }
     } finally {
@@ -320,7 +321,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     } catch (_) {
       if (error == null) {
         isPlaying = false;
-        error = 'This episode could not be played. Try again.';
+        error = appStrings.episodeCouldNotPlayRetry;
         errorCanRetry = true;
         notifyListeners();
       }
@@ -495,7 +496,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     }
     if (!_selectingEpisode) speed = state.speed;
     if (state.processingState == AudioProcessingState.error) {
-      error ??= 'This episode could not be played. Try again.';
+      error ??= appStrings.episodeCouldNotPlayRetry;
       errorCanRetry = true;
     }
     if (externalSeek) {
@@ -739,11 +740,11 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     }
     if (type == playbackErrorEvent) {
       final episode = episodeId == null ? null : _episodesById[episodeId];
-      final title = episode?.title ?? 'this episode';
+      final title = episode?.title ?? appStrings.thisEpisode;
       final willSkip = event['willSkip'] == true;
       error = willSkip
-          ? 'Couldn’t play “$title”. Skipped to the next episode.'
-          : 'Couldn’t play “$title”. Check your connection and try again.';
+          ? appStrings.playbackErrorSkipped(title)
+          : appStrings.playbackErrorRetry(title);
       errorCanRetry = !willSkip;
       notifyListeners();
       return;
@@ -820,8 +821,8 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _applySkipSilence() async {
     if (_demoPlayback) {
       skipSilenceDiagnostics = skipSilence == SkipSilenceStrength.off
-          ? 'Silence skipping is off.'
-          : '${skipSilence.label} silence skipping is selected (demo playback).';
+          ? appStrings.silenceSkippingOff
+          : appStrings.silenceSkippingDemo(skipSilence.label);
       return;
     }
     final result = await _handler.customAction(
@@ -833,16 +834,19 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
 
   void _updateSkipSilenceDiagnostics(Map event) {
     if (event['supported'] == false && skipSilence != SkipSilenceStrength.off) {
-      skipSilenceDiagnostics =
-          '${skipSilence.label} selected; native silence skipping is unavailable on this platform.';
+      skipSilenceDiagnostics = appStrings.silenceSkippingUnsupported(
+        skipSilence.label,
+      );
     } else if (event['error'] != null) {
-      skipSilenceDiagnostics =
-          'Silence skipping could not be enabled: ${event['error']}';
+      skipSilenceDiagnostics = appStrings.silenceSkippingFailed(
+        '${event['error']}',
+      );
     } else if (skipSilence == SkipSilenceStrength.off) {
-      skipSilenceDiagnostics = 'Silence skipping is off.';
+      skipSilenceDiagnostics = appStrings.silenceSkippingOff;
     } else {
-      skipSilenceDiagnostics =
-          '${skipSilence.label} mode uses the platform speech-safe silence detector.';
+      skipSilenceDiagnostics = appStrings.silenceSkippingActive(
+        skipSilence.label,
+      );
     }
   }
 
@@ -892,7 +896,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
       unawaited(_playGuarded());
     } catch (_) {
       isPlaying = false;
-      error = 'This episode could not be played. Try again.';
+      error = appStrings.episodeCouldNotPlayRetry;
       errorCanRetry = true;
       loading = false;
       notifyListeners();

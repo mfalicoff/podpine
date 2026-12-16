@@ -1,3 +1,5 @@
+import 'dart:ui' show PlatformDispatcher;
+
 import 'package:flutter/widgets.dart';
 
 import '../l10n/generated/app_localizations.dart';
@@ -7,6 +9,18 @@ extension AppLocalizationsContext on BuildContext {
   AppLocalizations get l10n =>
       Localizations.of<AppLocalizations>(this, AppLocalizations) ??
       AppLocalizationsEn();
+}
+
+/// Strings for code without a [BuildContext] (controllers, models, errors
+/// shown later): the device language if supported, else English.
+AppLocalizations get appStrings {
+  final locale = PlatformDispatcher.instance.locale;
+  final supported = AppLocalizations.supportedLocales.any(
+    (candidate) => candidate.languageCode == locale.languageCode,
+  );
+  return supported
+      ? lookupAppLocalizations(Locale(locale.languageCode))
+      : AppLocalizationsEn();
 }
 
 extension ShortLength on AppLocalizations {

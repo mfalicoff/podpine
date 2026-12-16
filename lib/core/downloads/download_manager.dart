@@ -1,3 +1,4 @@
+import '../l10n.dart';
 import 'dart:async';
 import 'dart:collection';
 
@@ -123,9 +124,7 @@ class DownloadManager extends ChangeNotifier {
             DownloadJobRowsCompanion(
               state: Value(DownloadState.failed.name),
               bytesDownloaded: const Value(0),
-              error: const Value(
-                'The downloaded file was missing or incomplete.',
-              ),
+              error: Value(appStrings.downloadFileMissing),
               updatedAt: Value(DateTime.now().toUtc()),
             ),
           );
@@ -217,19 +216,17 @@ class DownloadManager extends ChangeNotifier {
     int? storageFloorBytes,
   }) async {
     if (!automatic && !allowCellular && await requiresCellularConfirmation()) {
-      throw const CellularDownloadConfirmationRequired();
+      throw CellularDownloadConfirmationRequired();
     }
     if (episode.audioUrl.trim().isEmpty) {
-      throw const DownloadException(
-        'This episode has no downloadable media URL.',
-      );
+      throw DownloadException(appStrings.downloadNoMediaUrl);
     }
     final effectiveFloor = storageFloorBytes ?? storageReserveBytes;
     final available = await storage.availableBytes();
     if (available != null && available < effectiveFloor) {
       await refreshStorageSnapshot(availableBytes: available);
       if (!automatic) {
-        throw const LowStorageException();
+        throw LowStorageException();
       }
     }
     final current = await database.downloadJob(episode.id);
@@ -522,8 +519,8 @@ class DownloadManager extends ChangeNotifier {
       if (response.statusCode < 200 || response.statusCode >= 300) {
         await response.stream.drain<void>();
         final message = response.statusCode == 401 || response.statusCode == 403
-            ? 'The media URL expired. Refresh the podcast and retry.'
-            : 'Download failed with HTTP ${response.statusCode}.';
+            ? appStrings.downloadUrlExpired
+            : appStrings.downloadHttpError(response.statusCode);
         throw DownloadException(message);
       }
 
@@ -647,19 +644,17 @@ class DownloadManager extends ChangeNotifier {
         return;
       }
       if (totalBytes != null && downloaded != totalBytes) {
-        throw const DownloadException(
-          'The server ended the download before the media file was complete.',
-        );
+        throw DownloadException(appStrings.downloadServerEnded);
       }
       await _complete(job, downloaded, totalBytes: totalBytes);
     } catch (error, stackTrace) {
       if (active.command == _DownloadCommand.none &&
           await database.downloadJob(episodeId) != null) {
         final message = _storageError(error)
-            ? const LowStorageException().message
+            ? LowStorageException().message
             : error is DownloadException
             ? error.message
-            : 'Download failed. Check your connection and retry.';
+            : appStrings.downloadFailedRetry;
         final partial = await database.downloadJob(episodeId);
         final partialPath = partial == null
             ? null
@@ -723,7 +718,7 @@ class DownloadManager extends ChangeNotifier {
   ) {
     final uri = Uri.tryParse(job.sourceUrl);
     if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
-      throw const DownloadException('The episode media URL is invalid.');
+      throw DownloadException(appStrings.downloadInvalidUrl);
     }
     final request = http.Request('GET', uri)
       ..followRedirects = true
@@ -745,15 +740,13 @@ class DownloadManager extends ChangeNotifier {
   }) async {
     final partialPath = await _path(job.partialPath);
     if (!await files.exists(partialPath) || bytes <= 0) {
-      throw const DownloadException('The downloaded media file was empty.');
+      throw DownloadException(appStrings.downloadEmpty);
     }
     final actualLength = await files.length(partialPath);
     final expected = totalBytes ?? job.totalBytes;
     if (actualLength != bytes ||
         (expected != null && actualLength != expected)) {
-      throw const DownloadException(
-        'The downloaded media file was incomplete.',
-      );
+      throw DownloadException(appStrings.downloadIncomplete);
     }
     await files.move(partialPath, await _path(job.filePath));
     await database.updateDownloadJob(
@@ -792,7 +785,7 @@ class DownloadManager extends ChangeNotifier {
     final available = await storage.availableBytes();
     if (available == null) return;
     final required = floorBytes + (remainingBytes ?? 0);
-    if (available < required) throw const LowStorageException();
+    if (available < required) throw LowStorageException();
   }
 
   Future<void> evaluateRules() async {

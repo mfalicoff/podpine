@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers.dart';
+import '../l10n.dart';
 import '../database/app_database.dart';
 import 'download_models.dart';
 
@@ -33,18 +34,16 @@ Future<void> _startDownloadWithCellularConfirmation(
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Download using cellular data?'),
-        content: const Text(
-          'You are not connected to Wi-Fi. This episode may use a significant amount of cellular data.',
-        ),
+        title: Text(dialogContext.l10n.cellularDownloadQuestion),
+        content: Text(dialogContext.l10n.cellularDownloadBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: Text(dialogContext.l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Download'),
+            child: Text(dialogContext.l10n.download),
           ),
         ],
       ),

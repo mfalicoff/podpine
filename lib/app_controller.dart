@@ -1,3 +1,4 @@
+import 'core/l10n.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -136,7 +137,7 @@ class AppController extends ChangeNotifier {
       await database.seedDemo();
       demoMode = true;
       connected = true;
-      serverUrl = 'Demo library';
+      serverUrl = appStrings.demoLibrary;
     } finally {
       busy = false;
       notifyListeners();
@@ -196,9 +197,7 @@ class AppController extends ChangeNotifier {
       if (exception is SyncAuthRejectedException ||
           (exception is PinepodsException && exception.statusCode == 401)) {
         authRejected = true;
-        error =
-            'The server rejected your API key. Unsent changes are kept '
-            'on this device.';
+        error = appStrings.apiKeyRejectedKeptChanges;
         if (!silent) rethrow;
         return;
       }
@@ -217,7 +216,7 @@ class AppController extends ChangeNotifier {
           // Fall through to the cached-library state below.
         }
       }
-      error = 'Offline — showing saved library';
+      error = appStrings.offlineSavedLibrary;
       if (!silent) rethrow;
     } finally {
       if (!silent) busy = false;
@@ -366,7 +365,7 @@ class AppController extends ChangeNotifier {
     final currentBackend = backend;
     final currentUserId = userId;
     if (currentBackend == null || currentUserId == null) {
-      throw const PinepodsException('Connect a Pinepods account to subscribe.');
+      throw PinepodsException(appStrings.connectToSubscribe);
     }
     final temporary = podcast.copyWith(
       id: _temporaryPodcastId(podcast.feedUrl),
@@ -386,7 +385,7 @@ class AppController extends ChangeNotifier {
       unawaited(refresh(silent: true));
     } catch (_) {
       await _enqueueMutation('podcast_subscribe', null, temporary.toJson());
-      error = 'Subscription saved offline and will sync automatically.';
+      error = appStrings.subscriptionSavedOffline;
     }
     notifyListeners();
   }
@@ -401,7 +400,7 @@ class AppController extends ChangeNotifier {
     notifyListeners();
     if (backend == null || userId == null) {
       await _enqueueMutation('podcast_unsubscribe', null, saved.toJson());
-      error = 'Unsubscription saved offline and will sync automatically.';
+      error = appStrings.unsubscriptionSavedOffline;
       notifyListeners();
       return;
     }
@@ -411,7 +410,7 @@ class AppController extends ChangeNotifier {
       unawaited(refresh(silent: true));
     } catch (_) {
       await _enqueueMutation('podcast_unsubscribe', null, saved.toJson());
-      error = 'Unsubscription saved offline and will sync automatically.';
+      error = appStrings.unsubscriptionSavedOffline;
     }
     notifyListeners();
   }
@@ -431,8 +430,7 @@ class AppController extends ChangeNotifier {
         });
       } catch (_) {
         await _queueCompleted(event);
-        error =
-            'Saved offline. The change will sync when the server is available.';
+        error = appStrings.savedOfflineWillSync;
         notifyListeners();
       }
     }
@@ -726,7 +724,7 @@ class AppController extends ChangeNotifier {
       episodeId: episode.id,
       baseOrder: baseOrder,
       desiredOrder: order,
-      offlineMessage: 'Queue changed offline.',
+      offlineMessage: appStrings.queueChangedOffline,
     );
   }
 
@@ -739,7 +737,7 @@ class AppController extends ChangeNotifier {
       episodeId: episode.id,
       baseOrder: baseOrder,
       desiredOrder: await database.queueEpisodeIds(),
-      offlineMessage: 'Queue changed offline.',
+      offlineMessage: appStrings.queueChangedOffline,
     );
   }
 
@@ -753,7 +751,7 @@ class AppController extends ChangeNotifier {
     for (final episode in adding) {
       await database.addToQueue(episode.id);
     }
-    await _submitQueueChange(baseOrder, 'Queue changed offline.');
+    await _submitQueueChange(baseOrder, appStrings.queueChangedOffline);
   }
 
   /// Removes many episodes as one queue change.
@@ -766,7 +764,7 @@ class AppController extends ChangeNotifier {
     for (final episode in removing) {
       await database.removeFromQueue(episode.id);
     }
-    await _submitQueueChange(baseOrder, 'Queue changed offline.');
+    await _submitQueueChange(baseOrder, appStrings.queueChangedOffline);
   }
 
   /// Sends the local queue as the target order: the sync adds and removes
@@ -795,7 +793,7 @@ class AppController extends ChangeNotifier {
       type: 'queue_reorder',
       baseOrder: baseOrder,
       desiredOrder: desiredOrder,
-      offlineMessage: 'Queue order saved offline.',
+      offlineMessage: appStrings.queueOrderSavedOffline,
     );
   }
 
@@ -815,7 +813,7 @@ class AppController extends ChangeNotifier {
         type: 'queue_reorder',
         baseOrder: order,
         desiredOrder: desired,
-        offlineMessage: 'Queue order saved offline.',
+        offlineMessage: appStrings.queueOrderSavedOffline,
       ),
     );
   }
@@ -829,7 +827,7 @@ class AppController extends ChangeNotifier {
       type: 'queue_clear',
       baseOrder: removedIds,
       desiredOrder: const [],
-      offlineMessage: 'Queue clear saved offline.',
+      offlineMessage: appStrings.queueClearSavedOffline,
     );
   }
 
@@ -1176,7 +1174,7 @@ class AppController extends ChangeNotifier {
     }
     final uri = Uri.tryParse(value);
     if (uri == null || !uri.hasAuthority) {
-      throw const PinepodsException('Enter a valid Pinepods server URL.');
+      throw PinepodsException(appStrings.enterValidServerUrl);
     }
     return value.replaceFirst(RegExp(r'/+$'), '');
   }

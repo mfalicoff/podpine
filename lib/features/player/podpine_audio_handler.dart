@@ -1,3 +1,4 @@
+import '../../core/l10n.dart';
 import 'dart:async';
 
 import 'package:audio_service/audio_service.dart';
@@ -48,11 +49,11 @@ int? episodeIdForMediaItem(MediaItem item) {
 
 Future<PodpineAudioHandler> initializeAudioService() => AudioService.init(
   builder: PodpineAudioHandler.new,
-  config: const AudioServiceConfig(
+  config: AudioServiceConfig(
     androidNotificationChannelId: 'app.podpine.podpine.playback',
-    androidNotificationChannelName: 'Podcast playback',
+    androidNotificationChannelName: appStrings.playbackChannelName,
     androidNotificationChannelDescription:
-        'Playback controls for the active Podpine episode.',
+        appStrings.playbackChannelDescription,
     androidNotificationIcon: 'drawable/ic_stat_podpine',
     androidNotificationOngoing: true,
     androidStopForegroundOnPause: true,

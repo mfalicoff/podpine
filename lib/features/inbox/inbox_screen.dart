@@ -37,31 +37,31 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               child: SectionHeading(
                 [
                   if (unread > 0) context.l10n.sectionNewCount(unread),
-                  _sort.label,
+                  _sort.label(context),
                 ].join(' — '),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      tooltip: 'Inbox settings',
+                      tooltip: context.l10n.inboxSettings,
                       onPressed: _editGlobalSwipeSettings,
                       icon: const Icon(Icons.swipe_rounded),
                     ),
                     if (!_selection.isActive)
                       IconButton(
-                        tooltip: 'Select episodes',
+                        tooltip: context.l10n.selectEpisodes,
                         onPressed: () => setState(_selection.begin),
                         icon: const Icon(Icons.checklist_rounded),
                       ),
                     PopupMenuButton<InboxSort>(
-                      tooltip: 'Sort Inbox',
+                      tooltip: context.l10n.sortInbox,
                       initialValue: _sort,
                       onSelected: (sort) => setState(() => _sort = sort),
                       itemBuilder: (_) => InboxSort.values
                           .map(
                             (sort) => PopupMenuItem(
                               value: sort,
-                              child: Text(sort.label),
+                              child: Text(sort.label(context)),
                             ),
                           )
                           .toList(),
@@ -81,7 +81,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                         (filter) => Padding(
                           padding: const EdgeInsets.only(right: 8),
                           child: FilterChip(
-                            label: Text(filter.label),
+                            label: Text(filter.label(context)),
                             selected: _filter == filter,
                             onSelected: (_) => setState(() => _filter = filter),
                           ),
@@ -95,11 +95,11 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               stream: database.watchInbox(filter: _filter, sort: _sort),
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
-                  return const SliverFillRemaining(
+                  return SliverFillRemaining(
                     child: EmptyState(
                       icon: Icons.error_outline_rounded,
-                      title: 'Couldn’t open the Inbox',
-                      body: 'Pull down to try again.',
+                      title: context.l10n.inboxUnavailable,
+                      body: context.l10n.pullToTryAgain,
                     ),
                   );
                 }
@@ -116,11 +116,11 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                     child: EmptyState(
                       icon: Icons.inbox_outlined,
                       title: _filter == InboxFilter.all
-                          ? 'Inbox zero'
-                          : 'No matching episodes',
+                          ? context.l10n.inboxZero
+                          : context.l10n.noMatchingEpisodes,
                       body: _filter == InboxFilter.all
-                          ? 'New episodes will appear after your next refresh.'
-                          : 'Try another filter or refresh your subscriptions.',
+                          ? context.l10n.inboxZeroBody
+                          : context.l10n.inboxNoMatchBody,
                     ),
                   );
                 }
@@ -209,7 +209,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     ),
     if (_selection.count == 1)
       MultiSelectAction(
-        label: 'Podcast swipe settings',
+        label: context.l10n.podcastSwipeSettings,
         icon: Icons.tune_rounded,
         onSelected: () async {
           final selected = _selection.selectedItems(
@@ -281,11 +281,11 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
           persist: false,
           content: Text(
             action == InboxSwipeAction.remove && markedPlayedOnRemove
-                ? 'Removed from Inbox and marked played'
-                : action.feedbackLabel(episode),
+                ? context.l10n.removedFromInboxMarkedPlayed
+                : action.feedbackLabel(context, episode),
           ),
           action: SnackBarAction(
-            label: 'Undo',
+            label: context.l10n.undo,
             onPressed: () async {
               switch (action) {
                 case InboxSwipeAction.queue:
@@ -331,28 +331,26 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Inbox settings'),
+          title: Text(context.l10n.inboxSettings),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               _ActionDropdown(
-                label: 'Swipe left',
+                label: context.l10n.swipeLeft,
                 value: left,
                 onChanged: (value) => setDialogState(() => left = value),
               ),
               const SizedBox(height: 12),
               _ActionDropdown(
-                label: 'Swipe right',
+                label: context.l10n.swipeRight,
                 value: right,
                 onChanged: (value) => setDialogState(() => right = value),
               ),
               const SizedBox(height: 12),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Mark removed episodes as played'),
-                subtitle: const Text(
-                  'App-wide behavior whenever Remove from Inbox is used.',
-                ),
+                title: Text(context.l10n.markRemovedAsPlayed),
+                subtitle: Text(context.l10n.markRemovedAsPlayedBody),
                 value: markRemovedAsPlayed,
                 onChanged: (value) =>
                     setDialogState(() => markRemovedAsPlayed = value),
@@ -362,11 +360,11 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
+              child: Text(context.l10n.cancel),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Save'),
+              child: Text(context.l10n.save),
             ),
           ],
         ),
@@ -394,18 +392,18 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: Text('${episode.podcastTitle} swipes'),
+          title: Text(context.l10n.podcastSwipes(episode.podcastTitle)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               _OverrideDropdown(
-                label: 'Swipe left',
+                label: context.l10n.swipeLeft,
                 value: left,
                 onChanged: (value) => setDialogState(() => left = value),
               ),
               const SizedBox(height: 12),
               _OverrideDropdown(
-                label: 'Swipe right',
+                label: context.l10n.swipeRight,
                 value: right,
                 onChanged: (value) => setDialogState(() => right = value),
               ),
@@ -414,11 +412,11 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
+              child: Text(context.l10n.cancel),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Save'),
+              child: Text(context.l10n.save),
             ),
           ],
         ),
@@ -457,7 +455,7 @@ class _SwipeBackground extends StatelessWidget {
           Icon(action.icon, color: foreground),
           const SizedBox(height: 4),
           Text(
-            action.label.toUpperCase(),
+            action.label(context).toUpperCase(),
             style: tokens.mono(weight: FontWeight.w600, color: foreground),
           ),
         ],
@@ -484,8 +482,10 @@ class _ActionDropdown extends StatelessWidget {
         decoration: InputDecoration(labelText: label),
         items: InboxSwipeAction.values
             .map(
-              (action) =>
-                  DropdownMenuItem(value: action, child: Text(action.label)),
+              (action) => DropdownMenuItem(
+                value: action,
+                child: Text(action.label(context)),
+              ),
             )
             .toList(),
         onChanged: (value) {
@@ -510,13 +510,15 @@ class _OverrideDropdown extends StatelessWidget {
     initialValue: value,
     decoration: InputDecoration(labelText: label),
     items: [
-      const DropdownMenuItem(
+      DropdownMenuItem(
         value: 'global',
-        child: Text('Use global default'),
+        child: Text(context.l10n.useGlobalDefault),
       ),
       ...InboxSwipeAction.values.map(
-        (action) =>
-            DropdownMenuItem(value: action.name, child: Text(action.label)),
+        (action) => DropdownMenuItem(
+          value: action.name,
+          child: Text(action.label(context)),
+        ),
       ),
     ],
     onChanged: (value) {
@@ -526,27 +528,27 @@ class _OverrideDropdown extends StatelessWidget {
 }
 
 extension on InboxFilter {
-  String get label => switch (this) {
-    InboxFilter.all => 'All',
-    InboxFilter.downloaded => 'Downloaded',
+  String label(BuildContext context) => switch (this) {
+    InboxFilter.all => context.l10n.filterAll,
+    InboxFilter.downloaded => context.l10n.filterDownloaded,
   };
 }
 
 extension on InboxSort {
-  String get label => switch (this) {
-    InboxSort.newest => 'Newest discovered',
-    InboxSort.oldest => 'Oldest discovered',
-    InboxSort.podcast => 'Podcast',
+  String label(BuildContext context) => switch (this) {
+    InboxSort.newest => context.l10n.sortNewestDiscovered,
+    InboxSort.oldest => context.l10n.sortOldestDiscovered,
+    InboxSort.podcast => context.l10n.podcast,
   };
 }
 
 extension on InboxSwipeAction {
-  String get label => switch (this) {
-    InboxSwipeAction.queue => 'Queue',
-    InboxSwipeAction.remove => 'Remove',
-    InboxSwipeAction.togglePlayed => 'Played / unplayed',
-    InboxSwipeAction.download => 'Download',
-    InboxSwipeAction.playNext => 'Play next',
+  String label(BuildContext context) => switch (this) {
+    InboxSwipeAction.queue => context.l10n.queue,
+    InboxSwipeAction.remove => context.l10n.swipeRemove,
+    InboxSwipeAction.togglePlayed => context.l10n.swipeTogglePlayed,
+    InboxSwipeAction.download => context.l10n.download,
+    InboxSwipeAction.playNext => context.l10n.playNext,
   };
 
   IconData get icon => switch (this) {
@@ -564,14 +566,17 @@ extension on InboxSwipeAction {
     InboxSwipeAction.queue || InboxSwipeAction.playNext => (t.ink, t.paper),
   };
 
-  String feedbackLabel(EpisodeRecord episode) => switch (this) {
-    InboxSwipeAction.queue =>
-      episode.queued ? 'Removed from queue' : 'Added to queue',
-    InboxSwipeAction.remove => 'Removed from Inbox',
-    InboxSwipeAction.togglePlayed =>
-      episode.completed ? 'Marked unplayed' : 'Marked played',
-    InboxSwipeAction.download =>
-      episode.downloaded ? 'Download deleted' : 'Download requested',
-    InboxSwipeAction.playNext => 'Moved to play next',
-  };
+  String feedbackLabel(BuildContext context, EpisodeRecord episode) {
+    final l10n = context.l10n;
+    return switch (this) {
+      InboxSwipeAction.queue =>
+        episode.queued ? l10n.removedFromQueue : l10n.addedToQueue,
+      InboxSwipeAction.remove => l10n.removedFromInbox,
+      InboxSwipeAction.togglePlayed =>
+        episode.completed ? l10n.markedUnplayed : l10n.markedPlayed,
+      InboxSwipeAction.download =>
+        episode.downloaded ? l10n.downloadDeleted : l10n.downloadRequested,
+      InboxSwipeAction.playNext => l10n.movedToPlayNext,
+    };
+  }
 }

@@ -1,3 +1,4 @@
+import '../l10n.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -86,23 +87,21 @@ class PinepodsBackend
     } on PinepodsException {
       rethrow;
     } on TimeoutException {
-      throw const PinepodsException(
-        'Pinepods did not respond before the request timed out.',
-      );
+      throw PinepodsException(appStrings.pinepodsTimeout);
     } on FormatException {
-      throw const PinepodsException('Pinepods returned malformed JSON.');
+      throw PinepodsException(appStrings.pinepodsMalformedJson);
     } on http.ClientException catch (error) {
-      throw PinepodsException('Could not reach Pinepods: ${error.message}');
+      throw PinepodsException(appStrings.pinepodsUnreachable(error.message));
     }
   }
 
   Object? _decode(http.Response response) {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw PinepodsException(switch (response.statusCode) {
-        401 => 'The API key was rejected by this server.',
-        403 => 'The API key is not allowed to perform this action.',
-        404 => 'The requested Pinepods endpoint was not found.',
-        final code => 'Pinepods returned HTTP $code.',
+        401 => appStrings.apiKeyRejected,
+        403 => appStrings.apiKeyForbidden,
+        404 => appStrings.pinepodsEndpointNotFound,
+        final code => appStrings.pinepodsHttpError(code),
       }, statusCode: response.statusCode);
     }
     if (response.body.trim().isEmpty) return null;
@@ -113,7 +112,7 @@ class PinepodsBackend
   Future<int> verifyConnection() async {
     final check = await _get('/api/pinepods_check');
     if (check is! Map || !_bool(_field(check, 'pinepods_instance'))) {
-      throw const PinepodsException('This URL is not a Pinepods server.');
+      throw PinepodsException(appStrings.notPinepodsServer);
     }
     await _get('/api/data/verify_key');
     final user = await _get('/api/data/get_user');
@@ -123,9 +122,7 @@ class PinepodsBackend
       );
       if (userId > 0) return userId;
     }
-    throw const PinepodsException(
-      'The server did not return a user for this API key.',
-    );
+    throw PinepodsException(appStrings.pinepodsNoUser);
   }
 
   @override
@@ -211,15 +208,11 @@ class PinepodsBackend
       'index': provider,
     });
     if (json is! Map) {
-      throw const PinepodsException(
-        'Pinepods returned a malformed search response.',
-      );
+      throw PinepodsException(appStrings.pinepodsMalformedSearch);
     }
     final rows = _field(json, 'feeds') ?? _field(json, 'results');
     if (rows is! List) {
-      throw const PinepodsException(
-        'Pinepods returned a malformed search response.',
-      );
+      throw PinepodsException(appStrings.pinepodsMalformedSearch);
     }
     return rows
         .whereType<Map>()
@@ -247,9 +240,7 @@ class PinepodsBackend
       'display_only': 'true',
     });
     if (json is! Map) {
-      throw const PinepodsException(
-        'Pinepods returned malformed podcast details.',
-      );
+      throw PinepodsException(appStrings.pinepodsMalformedPodcast);
     }
     return RemotePodcast(
       id: _int(_field(json, 'podcastid')) > 0
@@ -291,9 +282,7 @@ class PinepodsBackend
             'podcast_feed': podcast.feedUrl,
           });
     if (json is! Map || _field(json, 'episodes') is! List) {
-      throw const PinepodsException(
-        'Pinepods returned malformed podcast episodes.',
-      );
+      throw PinepodsException(appStrings.pinepodsMalformedEpisodes);
     }
     final rows = _field(json, 'episodes')! as List;
     return rows
@@ -329,7 +318,7 @@ class PinepodsBackend
       'podcast_index_id': podcast.podcastIndexId,
     });
     if (json is! Map || !_bool(_field(json, 'success'))) {
-      throw const PinepodsException('Pinepods could not add this podcast.');
+      throw PinepodsException(appStrings.pinepodsAddFailed);
     }
     return _int(_field(json, 'podcastid'));
   }
@@ -344,7 +333,7 @@ class PinepodsBackend
     if (json is Map &&
         _field(json, 'success') != null &&
         !_bool(_field(json, 'success'))) {
-      throw const PinepodsException('Pinepods could not remove this podcast.');
+      throw PinepodsException(appStrings.pinepodsRemoveFailed);
     }
   }
 
@@ -356,9 +345,7 @@ class PinepodsBackend
       'user_id': '$userId',
     });
     if (json is! Map) {
-      throw const PinepodsException(
-        'Pinepods returned malformed Podcasting 2.0 data.',
-      );
+      throw PinepodsException(appStrings.pinepodsMalformedPodcasting20);
     }
     return ChapterParser.normalizeMetadata(_field(json, 'chapters'));
   }
@@ -536,21 +523,17 @@ class PinepodsBackend
     T Function(Map json) convert,
   ) {
     if (response is! Map) {
-      throw PinepodsException(
-        'Pinepods returned a malformed $resource response.',
-      );
+      throw PinepodsException(appStrings.pinepodsMalformedResource(resource));
     }
     final rows = _field(response, field);
     if (rows is! List) {
-      throw PinepodsException(
-        'Pinepods returned a malformed $resource response.',
-      );
+      throw PinepodsException(appStrings.pinepodsMalformedResource(resource));
     }
     return rows
         .map((row) {
           if (row is! Map) {
             throw PinepodsException(
-              'Pinepods returned a malformed $resource item.',
+              appStrings.pinepodsMalformedResourceItem(resource),
             );
           }
           return convert(row);
@@ -561,9 +544,7 @@ class PinepodsBackend
   static RemotePodcast _podcastFromJson(Map json) {
     final id = _int(_field(json, 'podcastid'));
     if (id <= 0) {
-      throw const PinepodsException(
-        'Pinepods returned a subscription without a valid podcast ID.',
-      );
+      throw PinepodsException(appStrings.pinepodsInvalidPodcastId);
     }
     return RemotePodcast(
       id: id,
@@ -598,9 +579,7 @@ class PinepodsBackend
       );
     }
     if (id <= 0 && !allowMissingId) {
-      throw const PinepodsException(
-        'Pinepods returned an episode without a valid episode ID.',
-      );
+      throw PinepodsException(appStrings.pinepodsInvalidEpisodeId);
     }
     final queuePosition = _field(json, 'queueposition');
     final isYoutube = _bool(_field(json, 'is_youtube'));

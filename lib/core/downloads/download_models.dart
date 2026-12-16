@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../l10n.dart';
 import '../database/app_database.dart';
 
 enum PlayedDownloadRetention {
@@ -140,13 +141,12 @@ class DownloadException implements Exception {
 }
 
 class LowStorageException extends DownloadException {
-  const LowStorageException()
-    : super('Not enough free storage to download this episode.');
+  LowStorageException() : super(appStrings.downloadLowStorage);
 }
 
 class CellularDownloadConfirmationRequired extends DownloadException {
-  const CellularDownloadConfirmationRequired()
-    : super('Confirm this download to use your cellular connection.');
+  CellularDownloadConfirmationRequired()
+    : super(appStrings.downloadConfirmCellular);
 }
 
 class DownloadStorageItem {

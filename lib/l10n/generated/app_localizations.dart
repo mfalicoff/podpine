@@ -1251,6 +1251,990 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 show} other{{count} shows}}'**
   String showCount(int count);
+
+  /// No description provided for @podcastDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Podcast downloads'**
+  String get podcastDownloads;
+
+  /// No description provided for @automaticDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic downloads'**
+  String get automaticDownloads;
+
+  /// No description provided for @thisPodcast.
+  ///
+  /// In en, this message translates to:
+  /// **'This podcast'**
+  String get thisPodcast;
+
+  /// No description provided for @useCustomRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Use custom rules'**
+  String get useCustomRules;
+
+  /// No description provided for @useCustomRulesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn this off to inherit the global download rules.'**
+  String get useCustomRulesBody;
+
+  /// No description provided for @downloadNewAutomatically.
+  ///
+  /// In en, this message translates to:
+  /// **'Download new episodes automatically'**
+  String get downloadNewAutomatically;
+
+  /// No description provided for @downloadNewAutomaticallyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps the newest unplayed episodes available offline.'**
+  String get downloadNewAutomaticallyBody;
+
+  /// No description provided for @episodeLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Episode limit'**
+  String get episodeLimit;
+
+  /// No description provided for @wifiOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi only'**
+  String get wifiOnly;
+
+  /// No description provided for @wifiOnlyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic downloads wait for Wi-Fi or Ethernet.'**
+  String get wifiOnlyBody;
+
+  /// No description provided for @onlyWhileCharging.
+  ///
+  /// In en, this message translates to:
+  /// **'Only while charging'**
+  String get onlyWhileCharging;
+
+  /// No description provided for @keepFreeStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep free storage'**
+  String get keepFreeStorage;
+
+  /// No description provided for @sizeGigabytes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} GB'**
+  String sizeGigabytes(int count);
+
+  /// No description provided for @sizeMegabytes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} MB'**
+  String sizeMegabytes(int count);
+
+  /// No description provided for @deletePlayedDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete played downloads'**
+  String get deletePlayedDownloads;
+
+  /// No description provided for @retentionNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Never'**
+  String get retentionNever;
+
+  /// No description provided for @retentionImmediately.
+  ///
+  /// In en, this message translates to:
+  /// **'Immediately'**
+  String get retentionImmediately;
+
+  /// No description provided for @retentionDelayed.
+  ///
+  /// In en, this message translates to:
+  /// **'After a delay'**
+  String get retentionDelayed;
+
+  /// No description provided for @deletionDelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Deletion delay'**
+  String get deletionDelay;
+
+  /// No description provided for @delayHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 hour} other{{count} hours}}'**
+  String delayHours(int count);
+
+  /// No description provided for @delayDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day} other{{count} days}}'**
+  String delayDays(int count);
+
+  /// No description provided for @delayOneWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'1 week'**
+  String get delayOneWeek;
+
+  /// No description provided for @manageDownloadStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage download storage'**
+  String get manageDownloadStorage;
+
+  /// No description provided for @calculatingStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Calculating storage use…'**
+  String get calculatingStorage;
+
+  /// No description provided for @storageAcrossEpisodes.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} across {count} downloaded episodes'**
+  String storageAcrossEpisodes(String size, int count);
+
+  /// No description provided for @delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get delete;
+
+  /// No description provided for @deleteDownloadsQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Delete 1 download?} other{Delete {count} downloads?}}'**
+  String deleteDownloadsQuestion(int count);
+
+  /// No description provided for @deleteDownloadsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This will free about {size}. Active and partial downloads are always protected.'**
+  String deleteDownloadsBody(String size);
+
+  /// No description provided for @cleanupProtected.
+  ///
+  /// In en, this message translates to:
+  /// **' {count} active or partial downloads were protected.'**
+  String cleanupProtected(int count);
+
+  /// No description provided for @cleanupResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted {count} and freed {size}.{protected}'**
+  String cleanupResult(int count, String size, String protected);
+
+  /// No description provided for @deletedEpisode.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted “{title}”.'**
+  String deletedEpisode(String title);
+
+  /// No description provided for @refreshStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh storage'**
+  String get refreshStorage;
+
+  /// No description provided for @byPodcast.
+  ///
+  /// In en, this message translates to:
+  /// **'By podcast'**
+  String get byPodcast;
+
+  /// No description provided for @noDownloadsUsingStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'No downloaded episodes are using storage.'**
+  String get noDownloadsUsingStorage;
+
+  /// No description provided for @bulkCleanup.
+  ///
+  /// In en, this message translates to:
+  /// **'Bulk cleanup'**
+  String get bulkCleanup;
+
+  /// No description provided for @allPodcasts.
+  ///
+  /// In en, this message translates to:
+  /// **'All podcasts'**
+  String get allPodcasts;
+
+  /// No description provided for @playedState.
+  ///
+  /// In en, this message translates to:
+  /// **'Played state'**
+  String get playedState;
+
+  /// No description provided for @downloadAge.
+  ///
+  /// In en, this message translates to:
+  /// **'Download age'**
+  String get downloadAge;
+
+  /// No description provided for @anyAge.
+  ///
+  /// In en, this message translates to:
+  /// **'Any age'**
+  String get anyAge;
+
+  /// No description provided for @olderThanDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Older than {count} days'**
+  String olderThanDays(int count);
+
+  /// No description provided for @olderThanOneYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Older than 1 year'**
+  String get olderThanOneYear;
+
+  /// No description provided for @deleteMatchingDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {count} matching downloads'**
+  String deleteMatchingDownloads(int count);
+
+  /// No description provided for @downloadedEpisodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded episodes'**
+  String get downloadedEpisodes;
+
+  /// No description provided for @downloadedEpisodesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded episodes will appear here.'**
+  String get downloadedEpisodesEmpty;
+
+  /// No description provided for @downloadedEpisodeCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 downloaded episode} other{{count} downloaded episodes}}'**
+  String downloadedEpisodeCount(int count);
+
+  /// No description provided for @freeOnDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} free on device'**
+  String freeOnDevice(String size);
+
+  /// No description provided for @lowStorageReserveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Free space is below your download reserve. Clean up media before starting another download.'**
+  String get lowStorageReserveBody;
+
+  /// No description provided for @playedOrUnplayed.
+  ///
+  /// In en, this message translates to:
+  /// **'Played or unplayed'**
+  String get playedOrUnplayed;
+
+  /// No description provided for @playedOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Played only'**
+  String get playedOnly;
+
+  /// No description provided for @unplayedOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Unplayed only'**
+  String get unplayedOnly;
+
+  /// No description provided for @downloadStorageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Download storage'**
+  String get downloadStorageTitle;
+
+  /// No description provided for @inboxSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbox settings'**
+  String get inboxSettings;
+
+  /// No description provided for @sortInbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort Inbox'**
+  String get sortInbox;
+
+  /// No description provided for @inboxUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t open the Inbox'**
+  String get inboxUnavailable;
+
+  /// No description provided for @pullToTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Pull down to try again.'**
+  String get pullToTryAgain;
+
+  /// No description provided for @inboxZero.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbox zero'**
+  String get inboxZero;
+
+  /// No description provided for @inboxZeroBody.
+  ///
+  /// In en, this message translates to:
+  /// **'New episodes will appear after your next refresh.'**
+  String get inboxZeroBody;
+
+  /// No description provided for @inboxNoMatchBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Try another filter or refresh your subscriptions.'**
+  String get inboxNoMatchBody;
+
+  /// No description provided for @podcastSwipeSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Podcast swipe settings'**
+  String get podcastSwipeSettings;
+
+  /// No description provided for @removedFromInboxMarkedPlayed.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from Inbox and marked played'**
+  String get removedFromInboxMarkedPlayed;
+
+  /// No description provided for @undo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get undo;
+
+  /// No description provided for @swipeLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe left'**
+  String get swipeLeft;
+
+  /// No description provided for @swipeRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe right'**
+  String get swipeRight;
+
+  /// No description provided for @markRemovedAsPlayed.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark removed episodes as played'**
+  String get markRemovedAsPlayed;
+
+  /// No description provided for @markRemovedAsPlayedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'App-wide behavior whenever Remove from Inbox is used.'**
+  String get markRemovedAsPlayedBody;
+
+  /// No description provided for @podcastSwipes.
+  ///
+  /// In en, this message translates to:
+  /// **'{podcast} swipes'**
+  String podcastSwipes(String podcast);
+
+  /// No description provided for @useGlobalDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Use global default'**
+  String get useGlobalDefault;
+
+  /// No description provided for @sortNewestDiscovered.
+  ///
+  /// In en, this message translates to:
+  /// **'Newest discovered'**
+  String get sortNewestDiscovered;
+
+  /// No description provided for @sortOldestDiscovered.
+  ///
+  /// In en, this message translates to:
+  /// **'Oldest discovered'**
+  String get sortOldestDiscovered;
+
+  /// No description provided for @swipeRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get swipeRemove;
+
+  /// No description provided for @swipeTogglePlayed.
+  ///
+  /// In en, this message translates to:
+  /// **'Played / unplayed'**
+  String get swipeTogglePlayed;
+
+  /// No description provided for @removedFromQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from queue'**
+  String get removedFromQueue;
+
+  /// No description provided for @addedToQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to queue'**
+  String get addedToQueue;
+
+  /// No description provided for @removedFromInbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from Inbox'**
+  String get removedFromInbox;
+
+  /// No description provided for @markedUnplayed.
+  ///
+  /// In en, this message translates to:
+  /// **'Marked unplayed'**
+  String get markedUnplayed;
+
+  /// No description provided for @markedPlayed.
+  ///
+  /// In en, this message translates to:
+  /// **'Marked played'**
+  String get markedPlayed;
+
+  /// No description provided for @downloadDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Download deleted'**
+  String get downloadDeleted;
+
+  /// No description provided for @downloadRequested.
+  ///
+  /// In en, this message translates to:
+  /// **'Download requested'**
+  String get downloadRequested;
+
+  /// No description provided for @movedToPlayNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved to play next'**
+  String get movedToPlayNext;
+
+  /// No description provided for @artworkSmall.
+  ///
+  /// In en, this message translates to:
+  /// **'Small'**
+  String get artworkSmall;
+
+  /// No description provided for @artworkMedium.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get artworkMedium;
+
+  /// No description provided for @artworkLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Large'**
+  String get artworkLarge;
+
+  /// No description provided for @sortTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A–Z'**
+  String get sortTitle;
+
+  /// No description provided for @sortLatestEpisode.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest episode'**
+  String get sortLatestEpisode;
+
+  /// No description provided for @sortMostUnplayed.
+  ///
+  /// In en, this message translates to:
+  /// **'Most unplayed'**
+  String get sortMostUnplayed;
+
+  /// No description provided for @sortLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort library'**
+  String get sortLibrary;
+
+  /// No description provided for @customizeLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Customize library'**
+  String get customizeLibrary;
+
+  /// No description provided for @unfiled.
+  ///
+  /// In en, this message translates to:
+  /// **'Unfiled'**
+  String get unfiled;
+
+  /// No description provided for @movePodcast.
+  ///
+  /// In en, this message translates to:
+  /// **'Move {podcast}'**
+  String movePodcast(String podcast);
+
+  /// No description provided for @createFoldersFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Create folders from Customize library first.'**
+  String get createFoldersFirst;
+
+  /// No description provided for @organizePodcast.
+  ///
+  /// In en, this message translates to:
+  /// **'Organize {podcast}'**
+  String organizePodcast(String podcast);
+
+  /// No description provided for @unplayedEpisodeCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 unplayed episode} other{{count} unplayed episodes}}'**
+  String unplayedEpisodeCount(int count);
+
+  /// No description provided for @close.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get close;
+
+  /// No description provided for @artworkSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Artwork size'**
+  String get artworkSize;
+
+  /// No description provided for @folders.
+  ///
+  /// In en, this message translates to:
+  /// **'Folders'**
+  String get folders;
+
+  /// No description provided for @newFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'New folder'**
+  String get newFolder;
+
+  /// No description provided for @foldersEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a folder, then use the folder button on a podcast to move it.'**
+  String get foldersEmptyBody;
+
+  /// No description provided for @renameFolderNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename {folder}'**
+  String renameFolderNamed(String folder);
+
+  /// No description provided for @deleteFolderNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {folder}'**
+  String deleteFolderNamed(String folder);
+
+  /// No description provided for @renameFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename folder'**
+  String get renameFolder;
+
+  /// No description provided for @deleteFolderQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {folder}?'**
+  String deleteFolderQuestion(String folder);
+
+  /// No description provided for @deleteFolderBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Podcasts in this folder will move back to Unfiled.'**
+  String get deleteFolderBody;
+
+  /// No description provided for @folderName.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder name'**
+  String get folderName;
+
+  /// No description provided for @folderNameEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder name cannot be empty.'**
+  String get folderNameEmpty;
+
+  /// No description provided for @folderExists.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder already exists.'**
+  String get folderExists;
+
+  /// No description provided for @silenceOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get silenceOff;
+
+  /// No description provided for @silenceConservative.
+  ///
+  /// In en, this message translates to:
+  /// **'Conservative'**
+  String get silenceConservative;
+
+  /// No description provided for @silenceModerate.
+  ///
+  /// In en, this message translates to:
+  /// **'Moderate'**
+  String get silenceModerate;
+
+  /// No description provided for @silenceAggressive.
+  ///
+  /// In en, this message translates to:
+  /// **'Aggressive'**
+  String get silenceAggressive;
+
+  /// No description provided for @silenceSkippingOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Silence skipping is off.'**
+  String get silenceSkippingOff;
+
+  /// No description provided for @silenceSkippingDemo.
+  ///
+  /// In en, this message translates to:
+  /// **'{strength} silence skipping is selected (demo playback).'**
+  String silenceSkippingDemo(String strength);
+
+  /// No description provided for @silenceSkippingUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'{strength} selected; native silence skipping is unavailable on this platform.'**
+  String silenceSkippingUnsupported(String strength);
+
+  /// No description provided for @silenceSkippingFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Silence skipping could not be enabled: {error}'**
+  String silenceSkippingFailed(String error);
+
+  /// No description provided for @silenceSkippingActive.
+  ///
+  /// In en, this message translates to:
+  /// **'{strength} mode uses the platform speech-safe silence detector.'**
+  String silenceSkippingActive(String strength);
+
+  /// No description provided for @episodeCouldNotPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'This episode could not be played.'**
+  String get episodeCouldNotPlay;
+
+  /// No description provided for @episodeCouldNotPlayRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'This episode could not be played. Try again.'**
+  String get episodeCouldNotPlayRetry;
+
+  /// No description provided for @thisEpisode.
+  ///
+  /// In en, this message translates to:
+  /// **'this episode'**
+  String get thisEpisode;
+
+  /// No description provided for @playbackErrorSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t play “{title}”. Skipped to the next episode.'**
+  String playbackErrorSkipped(String title);
+
+  /// No description provided for @playbackErrorRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t play “{title}”. Check your connection and try again.'**
+  String playbackErrorRetry(String title);
+
+  /// No description provided for @cellularDownloadQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Download using cellular data?'**
+  String get cellularDownloadQuestion;
+
+  /// No description provided for @cellularDownloadBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You are not connected to Wi-Fi. This episode may use a significant amount of cellular data.'**
+  String get cellularDownloadBody;
+
+  /// No description provided for @demoLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo library'**
+  String get demoLibrary;
+
+  /// No description provided for @offlineSavedLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline — showing saved library'**
+  String get offlineSavedLibrary;
+
+  /// No description provided for @connectToSubscribe.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect a Pinepods account to subscribe.'**
+  String get connectToSubscribe;
+
+  /// No description provided for @subscriptionSavedOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription saved offline and will sync automatically.'**
+  String get subscriptionSavedOffline;
+
+  /// No description provided for @unsubscriptionSavedOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsubscription saved offline and will sync automatically.'**
+  String get unsubscriptionSavedOffline;
+
+  /// No description provided for @savedOfflineWillSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved offline. The change will sync when the server is available.'**
+  String get savedOfflineWillSync;
+
+  /// No description provided for @queueChangedOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Queue changed offline.'**
+  String get queueChangedOffline;
+
+  /// No description provided for @queueOrderSavedOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Queue order saved offline.'**
+  String get queueOrderSavedOffline;
+
+  /// No description provided for @queueClearSavedOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Queue clear saved offline.'**
+  String get queueClearSavedOffline;
+
+  /// No description provided for @enterValidServerUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid Pinepods server URL.'**
+  String get enterValidServerUrl;
+
+  /// No description provided for @pinepodsTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinepods did not respond before the request timed out.'**
+  String get pinepodsTimeout;
+
+  /// No description provided for @pinepodsMalformedJson.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinepods returned malformed JSON.'**
+  String get pinepodsMalformedJson;
+
+  /// No description provided for @apiKeyRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'The API key was rejected by this server.'**
+  String get apiKeyRejected;
+
+  /// No description provided for @apiKeyForbidden.
+  ///
+  /// In en, this message translates to:
+  /// **'The API key is not allowed to perform this action.'**
+  String get apiKeyForbidden;
+
+  /// No description provided for @pinepodsEndpointNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'The requested Pinepods endpoint was not found.'**
+  String get pinepodsEndpointNotFound;
+
+  /// No description provided for @notPinepodsServer.
+  ///
+  /// In en, this message translates to:
+  /// **'This URL is not a Pinepods server.'**
+  String get notPinepodsServer;
+
+  /// No description provided for @pinepodsNoUser.
+  ///
+  /// In en, this message translates to:
+  /// **'The server did not return a user for this API key.'**
+  String get pinepodsNoUser;
+
+  /// No description provided for @pinepodsMalformedSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinepods returned a malformed search response.'**
+  String get pinepodsMalformedSearch;
+
+  /// No description provided for @pinepodsMalformedPodcast.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinepods returned malformed podcast details.'**
+  String get pinepodsMalformedPodcast;
+
+  /// No description provided for @pinepodsMalformedEpisodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinepods returned malformed podcast episodes.'**
+  String get pinepodsMalformedEpisodes;
+
+  /// No description provided for @pinepodsAddFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinepods could not add this podcast.'**
+  String get pinepodsAddFailed;
+
+  /// No description provided for @pinepodsRemoveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinepods could not remove this podcast.'**
+  String get pinepodsRemoveFailed;
+
+  /// No description provided for @pinepodsMalformedPodcasting20.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinepods returned malformed Podcasting 2.0 data.'**
+  String get pinepodsMalformedPodcasting20;
+
+  /// No description provided for @pinepodsInvalidPodcastId.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinepods returned a subscription without a valid podcast ID.'**
+  String get pinepodsInvalidPodcastId;
+
+  /// No description provided for @pinepodsInvalidEpisodeId.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinepods returned an episode without a valid episode ID.'**
+  String get pinepodsInvalidEpisodeId;
+
+  /// No description provided for @downloadFileMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The downloaded file was missing or incomplete.'**
+  String get downloadFileMissing;
+
+  /// No description provided for @downloadNoMediaUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'This episode has no downloadable media URL.'**
+  String get downloadNoMediaUrl;
+
+  /// No description provided for @downloadUrlExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'The media URL expired. Refresh the podcast and retry.'**
+  String get downloadUrlExpired;
+
+  /// No description provided for @downloadFailedRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed. Check your connection and retry.'**
+  String get downloadFailedRetry;
+
+  /// No description provided for @downloadServerEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'The server ended the download before the media file was complete.'**
+  String get downloadServerEnded;
+
+  /// No description provided for @downloadInvalidUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'The episode media URL is invalid.'**
+  String get downloadInvalidUrl;
+
+  /// No description provided for @downloadEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The downloaded media file was empty.'**
+  String get downloadEmpty;
+
+  /// No description provided for @downloadIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'The downloaded media file was incomplete.'**
+  String get downloadIncomplete;
+
+  /// No description provided for @downloadLowStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough free storage to download this episode.'**
+  String get downloadLowStorage;
+
+  /// No description provided for @downloadConfirmCellular.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm this download to use your cellular connection.'**
+  String get downloadConfirmCellular;
+
+  /// No description provided for @playbackChannelName.
+  ///
+  /// In en, this message translates to:
+  /// **'Podcast playback'**
+  String get playbackChannelName;
+
+  /// No description provided for @playbackChannelDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback controls for the active Podpine episode.'**
+  String get playbackChannelDescription;
+
+  /// No description provided for @pinepodsUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach Pinepods: {error}'**
+  String pinepodsUnreachable(String error);
+
+  /// No description provided for @pinepodsHttpError.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinepods returned HTTP {code}.'**
+  String pinepodsHttpError(int code);
+
+  /// No description provided for @pinepodsMalformedResource.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinepods returned a malformed {resource} response.'**
+  String pinepodsMalformedResource(String resource);
+
+  /// No description provided for @pinepodsMalformedResourceItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinepods returned a malformed {resource} item.'**
+  String pinepodsMalformedResourceItem(String resource);
+
+  /// No description provided for @downloadHttpError.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed with HTTP {code}.'**
+  String downloadHttpError(int code);
+
+  /// No description provided for @apiKeyRejectedKeptChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'The server rejected your API key. Unsent changes are kept on this device.'**
+  String get apiKeyRejectedKeptChanges;
 }
 
 class _AppLocalizationsDelegate

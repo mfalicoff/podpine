@@ -53,24 +53,27 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               podcasts.valueOrNull == null
                   ? context.l10n.library
                   : '${context.l10n.showCount(podcasts.valueOrNull!.length)}'
-                        ' — ${preferences.sort.label}',
+                        ' — ${preferences.sort.label(context.l10n)}',
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   PopupMenuButton<LibrarySort>(
-                    tooltip: 'Sort library',
+                    tooltip: context.l10n.sortLibrary,
                     initialValue: preferences.sort,
                     onSelected: (sort) =>
                         ref.read(databaseProvider).setLibrarySort(sort),
                     itemBuilder: (_) => [
                       for (final sort in LibrarySort.values)
-                        PopupMenuItem(value: sort, child: Text(sort.label)),
+                        PopupMenuItem(
+                          value: sort,
+                          child: Text(sort.label(context.l10n)),
+                        ),
                     ],
                     icon: const Icon(Icons.sort_rounded),
                   ),
                   if (!_selection.isActive) ...[
                     IconButton(
-                      tooltip: 'Customize library',
+                      tooltip: context.l10n.customizeLibrary,
                       onPressed: _openLibrarySettings,
                       icon: const Icon(Icons.tune_rounded),
                     ),
@@ -178,7 +181,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               .toList(growable: false),
         ),
       _LibraryGroup(
-        title: folders.isEmpty ? null : 'Unfiled',
+        title: folders.isEmpty ? null : context.l10n.unfiled,
         podcasts: items
             .where(
               (podcast) =>
@@ -311,7 +314,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final choice = await showDialog<int>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Move ${podcast.title}'),
+        title: Text(context.l10n.movePodcast(podcast.title)),
         contentPadding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
         content: SizedBox(
           width: 360,
@@ -322,7 +325,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             children: [
               ListTile(
                 leading: const Icon(Icons.folder_off_outlined),
-                title: const Text('Unfiled'),
+                title: Text(context.l10n.unfiled),
                 trailing: currentFolder == null
                     ? const Icon(Icons.check_rounded)
                     : null,
@@ -341,7 +344,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                   child: Text(
-                    'Create folders from Customize library first.',
+                    context.l10n.createFoldersFirst,
                     style: TextStyle(color: PodpineTokens.of(context).graphite),
                   ),
                 ),
@@ -351,7 +354,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
         ],
       ),
@@ -494,7 +497,7 @@ class _PodcastCard extends StatelessWidget {
                       SizedBox.square(
                         dimension: 40,
                         child: IconButton(
-                          tooltip: 'Organize ${podcast.title}',
+                          tooltip: context.l10n.organizePodcast(podcast.title),
                           padding: EdgeInsets.zero,
                           iconSize: 18,
                           onPressed: onOrganize,
@@ -507,8 +510,7 @@ class _PodcastCard extends StatelessWidget {
                   Semantics(
                     container: true,
                     excludeSemantics: true,
-                    label:
-                        '$unplayedCount unplayed ${unplayedCount == 1 ? 'episode' : 'episodes'}',
+                    label: context.l10n.unplayedEpisodeCount(unplayedCount),
                     child: Text(
                       context.l10n.sectionNewCount(unplayedCount).toUpperCase(),
                       style: tokens.mono(
@@ -573,12 +575,12 @@ class _LibrarySettingsSheet extends ConsumerWidget {
               children: [
                 Expanded(
                   child: Text(
-                    'Customize library',
+                    context.l10n.customizeLibrary,
                     style: Theme.of(context).textTheme.headlineMedium,
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Close',
+                  tooltip: context.l10n.close,
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close_rounded),
                 ),
@@ -586,7 +588,7 @@ class _LibrarySettingsSheet extends ConsumerWidget {
             ),
             const SizedBox(height: 22),
             Text(
-              'Artwork size',
+              context.l10n.artworkSize,
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 10),
@@ -595,7 +597,10 @@ class _LibrarySettingsSheet extends ConsumerWidget {
               child: SegmentedButton<LibraryArtworkSize>(
                 segments: [
                   for (final size in LibraryArtworkSize.values)
-                    ButtonSegment(value: size, label: Text(size.label)),
+                    ButtonSegment(
+                      value: size,
+                      label: Text(size.label(context.l10n)),
+                    ),
                 ],
                 selected: {preferences.artworkSize},
                 onSelectionChanged: (selection) =>
@@ -607,14 +612,14 @@ class _LibrarySettingsSheet extends ConsumerWidget {
               children: [
                 Expanded(
                   child: Text(
-                    'Folders',
+                    context.l10n.folders,
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),
                 TextButton.icon(
                   onPressed: () => _createFolder(context, database),
                   icon: const Icon(Icons.create_new_folder_outlined),
-                  label: const Text('New folder'),
+                  label: Text(context.l10n.newFolder),
                 ),
               ],
             ),
@@ -622,7 +627,7 @@ class _LibrarySettingsSheet extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 18),
                 child: Text(
-                  'Create a folder, then use the folder button on a podcast to move it.',
+                  context.l10n.foldersEmptyBody,
                   style: TextStyle(color: PodpineTokens.of(context).graphite),
                 ),
               )
@@ -635,13 +640,13 @@ class _LibrarySettingsSheet extends ConsumerWidget {
                   trailing: Wrap(
                     children: [
                       IconButton(
-                        tooltip: 'Rename ${folder.name}',
+                        tooltip: context.l10n.renameFolderNamed(folder.name),
                         onPressed: () =>
                             _renameFolder(context, database, folder),
                         icon: const Icon(Icons.edit_outlined),
                       ),
                       IconButton(
-                        tooltip: 'Delete ${folder.name}',
+                        tooltip: context.l10n.deleteFolderNamed(folder.name),
                         onPressed: () =>
                             _deleteFolder(context, database, folder),
                         icon: const Icon(Icons.delete_outline_rounded),
@@ -659,15 +664,24 @@ class _LibrarySettingsSheet extends ConsumerWidget {
     BuildContext context,
     AppDatabase database,
   ) async {
-    final name = await _folderNameDialog(context, title: 'New folder');
+    final name = await _folderNameDialog(
+      context,
+      title: context.l10n.newFolder,
+    );
     if (name == null) return;
     try {
       await database.createLibraryFolder(name);
-    } on ArgumentError catch (error) {
+    } on LibraryFolderNameError catch (error) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('${error.message}')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error.duplicate
+                ? context.l10n.folderExists
+                : context.l10n.folderNameEmpty,
+          ),
+        ),
+      );
     }
   }
 
@@ -678,17 +692,23 @@ class _LibrarySettingsSheet extends ConsumerWidget {
   ) async {
     final name = await _folderNameDialog(
       context,
-      title: 'Rename folder',
+      title: context.l10n.renameFolder,
       initialValue: folder.name,
     );
     if (name == null) return;
     try {
       await database.renameLibraryFolder(folder.id, name);
-    } on ArgumentError catch (error) {
+    } on LibraryFolderNameError catch (error) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('${error.message}')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error.duplicate
+                ? context.l10n.folderExists
+                : context.l10n.folderNameEmpty,
+          ),
+        ),
+      );
     }
   }
 
@@ -700,18 +720,16 @@ class _LibrarySettingsSheet extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Delete ${folder.name}?'),
-        content: const Text(
-          'Podcasts in this folder will move back to Unfiled.',
-        ),
+        title: Text(context.l10n.deleteFolderQuestion(folder.name)),
+        content: Text(context.l10n.deleteFolderBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
+            child: Text(context.l10n.delete),
           ),
         ],
       ),
@@ -733,7 +751,7 @@ class _LibrarySettingsSheet extends ConsumerWidget {
           initialValue: initialValue,
           autofocus: true,
           textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(labelText: 'Folder name'),
+          decoration: InputDecoration(labelText: context.l10n.folderName),
           onChanged: (updated) => value = updated,
           onFieldSubmitted: (submitted) {
             if (submitted.trim().isNotEmpty) {
@@ -744,14 +762,14 @@ class _LibrarySettingsSheet extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: () {
               final normalized = value.trim();
               if (normalized.isNotEmpty) Navigator.pop(context, normalized);
             },
-            child: const Text('Save'),
+            child: Text(context.l10n.save),
           ),
         ],
       ),

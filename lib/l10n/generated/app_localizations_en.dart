@@ -694,4 +694,625 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get podcastDownloads => 'Podcast downloads';
+
+  @override
+  String get automaticDownloads => 'Automatic downloads';
+
+  @override
+  String get thisPodcast => 'This podcast';
+
+  @override
+  String get useCustomRules => 'Use custom rules';
+
+  @override
+  String get useCustomRulesBody =>
+      'Turn this off to inherit the global download rules.';
+
+  @override
+  String get downloadNewAutomatically => 'Download new episodes automatically';
+
+  @override
+  String get downloadNewAutomaticallyBody =>
+      'Keeps the newest unplayed episodes available offline.';
+
+  @override
+  String get episodeLimit => 'Episode limit';
+
+  @override
+  String get wifiOnly => 'Wi-Fi only';
+
+  @override
+  String get wifiOnlyBody => 'Automatic downloads wait for Wi-Fi or Ethernet.';
+
+  @override
+  String get onlyWhileCharging => 'Only while charging';
+
+  @override
+  String get keepFreeStorage => 'Keep free storage';
+
+  @override
+  String sizeGigabytes(int count) {
+    return '$count GB';
+  }
+
+  @override
+  String sizeMegabytes(int count) {
+    return '$count MB';
+  }
+
+  @override
+  String get deletePlayedDownloads => 'Delete played downloads';
+
+  @override
+  String get retentionNever => 'Never';
+
+  @override
+  String get retentionImmediately => 'Immediately';
+
+  @override
+  String get retentionDelayed => 'After a delay';
+
+  @override
+  String get deletionDelay => 'Deletion delay';
+
+  @override
+  String delayHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hours',
+      one: '1 hour',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String delayDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get delayOneWeek => '1 week';
+
+  @override
+  String get manageDownloadStorage => 'Manage download storage';
+
+  @override
+  String get calculatingStorage => 'Calculating storage use…';
+
+  @override
+  String storageAcrossEpisodes(String size, int count) {
+    return '$size across $count downloaded episodes';
+  }
+
+  @override
+  String get delete => 'Delete';
+
+  @override
+  String deleteDownloadsQuestion(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Delete $count downloads?',
+      one: 'Delete 1 download?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deleteDownloadsBody(String size) {
+    return 'This will free about $size. Active and partial downloads are always protected.';
+  }
+
+  @override
+  String cleanupProtected(int count) {
+    return ' $count active or partial downloads were protected.';
+  }
+
+  @override
+  String cleanupResult(int count, String size, String protected) {
+    return 'Deleted $count and freed $size.$protected';
+  }
+
+  @override
+  String deletedEpisode(String title) {
+    return 'Deleted “$title”.';
+  }
+
+  @override
+  String get refreshStorage => 'Refresh storage';
+
+  @override
+  String get byPodcast => 'By podcast';
+
+  @override
+  String get noDownloadsUsingStorage =>
+      'No downloaded episodes are using storage.';
+
+  @override
+  String get bulkCleanup => 'Bulk cleanup';
+
+  @override
+  String get allPodcasts => 'All podcasts';
+
+  @override
+  String get playedState => 'Played state';
+
+  @override
+  String get downloadAge => 'Download age';
+
+  @override
+  String get anyAge => 'Any age';
+
+  @override
+  String olderThanDays(int count) {
+    return 'Older than $count days';
+  }
+
+  @override
+  String get olderThanOneYear => 'Older than 1 year';
+
+  @override
+  String deleteMatchingDownloads(int count) {
+    return 'Delete $count matching downloads';
+  }
+
+  @override
+  String get downloadedEpisodes => 'Downloaded episodes';
+
+  @override
+  String get downloadedEpisodesEmpty => 'Downloaded episodes will appear here.';
+
+  @override
+  String downloadedEpisodeCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count downloaded episodes',
+      one: '1 downloaded episode',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String freeOnDevice(String size) {
+    return '$size free on device';
+  }
+
+  @override
+  String get lowStorageReserveBody =>
+      'Free space is below your download reserve. Clean up media before starting another download.';
+
+  @override
+  String get playedOrUnplayed => 'Played or unplayed';
+
+  @override
+  String get playedOnly => 'Played only';
+
+  @override
+  String get unplayedOnly => 'Unplayed only';
+
+  @override
+  String get downloadStorageTitle => 'Download storage';
+
+  @override
+  String get inboxSettings => 'Inbox settings';
+
+  @override
+  String get sortInbox => 'Sort Inbox';
+
+  @override
+  String get inboxUnavailable => 'Couldn’t open the Inbox';
+
+  @override
+  String get pullToTryAgain => 'Pull down to try again.';
+
+  @override
+  String get inboxZero => 'Inbox zero';
+
+  @override
+  String get inboxZeroBody =>
+      'New episodes will appear after your next refresh.';
+
+  @override
+  String get inboxNoMatchBody =>
+      'Try another filter or refresh your subscriptions.';
+
+  @override
+  String get podcastSwipeSettings => 'Podcast swipe settings';
+
+  @override
+  String get removedFromInboxMarkedPlayed =>
+      'Removed from Inbox and marked played';
+
+  @override
+  String get undo => 'Undo';
+
+  @override
+  String get swipeLeft => 'Swipe left';
+
+  @override
+  String get swipeRight => 'Swipe right';
+
+  @override
+  String get markRemovedAsPlayed => 'Mark removed episodes as played';
+
+  @override
+  String get markRemovedAsPlayedBody =>
+      'App-wide behavior whenever Remove from Inbox is used.';
+
+  @override
+  String podcastSwipes(String podcast) {
+    return '$podcast swipes';
+  }
+
+  @override
+  String get useGlobalDefault => 'Use global default';
+
+  @override
+  String get sortNewestDiscovered => 'Newest discovered';
+
+  @override
+  String get sortOldestDiscovered => 'Oldest discovered';
+
+  @override
+  String get swipeRemove => 'Remove';
+
+  @override
+  String get swipeTogglePlayed => 'Played / unplayed';
+
+  @override
+  String get removedFromQueue => 'Removed from queue';
+
+  @override
+  String get addedToQueue => 'Added to queue';
+
+  @override
+  String get removedFromInbox => 'Removed from Inbox';
+
+  @override
+  String get markedUnplayed => 'Marked unplayed';
+
+  @override
+  String get markedPlayed => 'Marked played';
+
+  @override
+  String get downloadDeleted => 'Download deleted';
+
+  @override
+  String get downloadRequested => 'Download requested';
+
+  @override
+  String get movedToPlayNext => 'Moved to play next';
+
+  @override
+  String get artworkSmall => 'Small';
+
+  @override
+  String get artworkMedium => 'Medium';
+
+  @override
+  String get artworkLarge => 'Large';
+
+  @override
+  String get sortTitle => 'A–Z';
+
+  @override
+  String get sortLatestEpisode => 'Latest episode';
+
+  @override
+  String get sortMostUnplayed => 'Most unplayed';
+
+  @override
+  String get sortLibrary => 'Sort library';
+
+  @override
+  String get customizeLibrary => 'Customize library';
+
+  @override
+  String get unfiled => 'Unfiled';
+
+  @override
+  String movePodcast(String podcast) {
+    return 'Move $podcast';
+  }
+
+  @override
+  String get createFoldersFirst =>
+      'Create folders from Customize library first.';
+
+  @override
+  String organizePodcast(String podcast) {
+    return 'Organize $podcast';
+  }
+
+  @override
+  String unplayedEpisodeCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count unplayed episodes',
+      one: '1 unplayed episode',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get close => 'Close';
+
+  @override
+  String get artworkSize => 'Artwork size';
+
+  @override
+  String get folders => 'Folders';
+
+  @override
+  String get newFolder => 'New folder';
+
+  @override
+  String get foldersEmptyBody =>
+      'Create a folder, then use the folder button on a podcast to move it.';
+
+  @override
+  String renameFolderNamed(String folder) {
+    return 'Rename $folder';
+  }
+
+  @override
+  String deleteFolderNamed(String folder) {
+    return 'Delete $folder';
+  }
+
+  @override
+  String get renameFolder => 'Rename folder';
+
+  @override
+  String deleteFolderQuestion(String folder) {
+    return 'Delete $folder?';
+  }
+
+  @override
+  String get deleteFolderBody =>
+      'Podcasts in this folder will move back to Unfiled.';
+
+  @override
+  String get folderName => 'Folder name';
+
+  @override
+  String get folderNameEmpty => 'Folder name cannot be empty.';
+
+  @override
+  String get folderExists => 'Folder already exists.';
+
+  @override
+  String get silenceOff => 'Off';
+
+  @override
+  String get silenceConservative => 'Conservative';
+
+  @override
+  String get silenceModerate => 'Moderate';
+
+  @override
+  String get silenceAggressive => 'Aggressive';
+
+  @override
+  String get silenceSkippingOff => 'Silence skipping is off.';
+
+  @override
+  String silenceSkippingDemo(String strength) {
+    return '$strength silence skipping is selected (demo playback).';
+  }
+
+  @override
+  String silenceSkippingUnsupported(String strength) {
+    return '$strength selected; native silence skipping is unavailable on this platform.';
+  }
+
+  @override
+  String silenceSkippingFailed(String error) {
+    return 'Silence skipping could not be enabled: $error';
+  }
+
+  @override
+  String silenceSkippingActive(String strength) {
+    return '$strength mode uses the platform speech-safe silence detector.';
+  }
+
+  @override
+  String get episodeCouldNotPlay => 'This episode could not be played.';
+
+  @override
+  String get episodeCouldNotPlayRetry =>
+      'This episode could not be played. Try again.';
+
+  @override
+  String get thisEpisode => 'this episode';
+
+  @override
+  String playbackErrorSkipped(String title) {
+    return 'Couldn’t play “$title”. Skipped to the next episode.';
+  }
+
+  @override
+  String playbackErrorRetry(String title) {
+    return 'Couldn’t play “$title”. Check your connection and try again.';
+  }
+
+  @override
+  String get cellularDownloadQuestion => 'Download using cellular data?';
+
+  @override
+  String get cellularDownloadBody =>
+      'You are not connected to Wi-Fi. This episode may use a significant amount of cellular data.';
+
+  @override
+  String get demoLibrary => 'Demo library';
+
+  @override
+  String get offlineSavedLibrary => 'Offline — showing saved library';
+
+  @override
+  String get connectToSubscribe => 'Connect a Pinepods account to subscribe.';
+
+  @override
+  String get subscriptionSavedOffline =>
+      'Subscription saved offline and will sync automatically.';
+
+  @override
+  String get unsubscriptionSavedOffline =>
+      'Unsubscription saved offline and will sync automatically.';
+
+  @override
+  String get savedOfflineWillSync =>
+      'Saved offline. The change will sync when the server is available.';
+
+  @override
+  String get queueChangedOffline => 'Queue changed offline.';
+
+  @override
+  String get queueOrderSavedOffline => 'Queue order saved offline.';
+
+  @override
+  String get queueClearSavedOffline => 'Queue clear saved offline.';
+
+  @override
+  String get enterValidServerUrl => 'Enter a valid Pinepods server URL.';
+
+  @override
+  String get pinepodsTimeout =>
+      'Pinepods did not respond before the request timed out.';
+
+  @override
+  String get pinepodsMalformedJson => 'Pinepods returned malformed JSON.';
+
+  @override
+  String get apiKeyRejected => 'The API key was rejected by this server.';
+
+  @override
+  String get apiKeyForbidden =>
+      'The API key is not allowed to perform this action.';
+
+  @override
+  String get pinepodsEndpointNotFound =>
+      'The requested Pinepods endpoint was not found.';
+
+  @override
+  String get notPinepodsServer => 'This URL is not a Pinepods server.';
+
+  @override
+  String get pinepodsNoUser =>
+      'The server did not return a user for this API key.';
+
+  @override
+  String get pinepodsMalformedSearch =>
+      'Pinepods returned a malformed search response.';
+
+  @override
+  String get pinepodsMalformedPodcast =>
+      'Pinepods returned malformed podcast details.';
+
+  @override
+  String get pinepodsMalformedEpisodes =>
+      'Pinepods returned malformed podcast episodes.';
+
+  @override
+  String get pinepodsAddFailed => 'Pinepods could not add this podcast.';
+
+  @override
+  String get pinepodsRemoveFailed => 'Pinepods could not remove this podcast.';
+
+  @override
+  String get pinepodsMalformedPodcasting20 =>
+      'Pinepods returned malformed Podcasting 2.0 data.';
+
+  @override
+  String get pinepodsInvalidPodcastId =>
+      'Pinepods returned a subscription without a valid podcast ID.';
+
+  @override
+  String get pinepodsInvalidEpisodeId =>
+      'Pinepods returned an episode without a valid episode ID.';
+
+  @override
+  String get downloadFileMissing =>
+      'The downloaded file was missing or incomplete.';
+
+  @override
+  String get downloadNoMediaUrl =>
+      'This episode has no downloadable media URL.';
+
+  @override
+  String get downloadUrlExpired =>
+      'The media URL expired. Refresh the podcast and retry.';
+
+  @override
+  String get downloadFailedRetry =>
+      'Download failed. Check your connection and retry.';
+
+  @override
+  String get downloadServerEnded =>
+      'The server ended the download before the media file was complete.';
+
+  @override
+  String get downloadInvalidUrl => 'The episode media URL is invalid.';
+
+  @override
+  String get downloadEmpty => 'The downloaded media file was empty.';
+
+  @override
+  String get downloadIncomplete => 'The downloaded media file was incomplete.';
+
+  @override
+  String get downloadLowStorage =>
+      'Not enough free storage to download this episode.';
+
+  @override
+  String get downloadConfirmCellular =>
+      'Confirm this download to use your cellular connection.';
+
+  @override
+  String get playbackChannelName => 'Podcast playback';
+
+  @override
+  String get playbackChannelDescription =>
+      'Playback controls for the active Podpine episode.';
+
+  @override
+  String pinepodsUnreachable(String error) {
+    return 'Could not reach Pinepods: $error';
+  }
+
+  @override
+  String pinepodsHttpError(int code) {
+    return 'Pinepods returned HTTP $code.';
+  }
+
+  @override
+  String pinepodsMalformedResource(String resource) {
+    return 'Pinepods returned a malformed $resource response.';
+  }
+
+  @override
+  String pinepodsMalformedResourceItem(String resource) {
+    return 'Pinepods returned a malformed $resource item.';
+  }
+
+  @override
+  String downloadHttpError(int code) {
+    return 'Download failed with HTTP $code.';
+  }
+
+  @override
+  String get apiKeyRejectedKeptChanges =>
+      'The server rejected your API key. Unsent changes are kept on this device.';
 }

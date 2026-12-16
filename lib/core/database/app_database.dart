@@ -466,14 +466,12 @@ class AppDatabase extends _$AppDatabase {
 
   Future<int> createLibraryFolder(String name) async {
     final normalized = name.trim();
-    if (normalized.isEmpty) {
-      throw ArgumentError.value(name, 'name', 'Folder name cannot be empty.');
-    }
+    if (normalized.isEmpty) throw LibraryFolderNameError(name);
     final existing = await select(libraryFolderRows).get();
     if (existing.any(
       (folder) => folder.name.toLowerCase() == normalized.toLowerCase(),
     )) {
-      throw ArgumentError.value(name, 'name', 'Folder already exists.');
+      throw LibraryFolderNameError(name, duplicate: true);
     }
     return into(
       libraryFolderRows,
@@ -482,16 +480,14 @@ class AppDatabase extends _$AppDatabase {
 
   Future<void> renameLibraryFolder(int folderId, String name) async {
     final normalized = name.trim();
-    if (normalized.isEmpty) {
-      throw ArgumentError.value(name, 'name', 'Folder name cannot be empty.');
-    }
+    if (normalized.isEmpty) throw LibraryFolderNameError(name);
     final existing = await select(libraryFolderRows).get();
     if (existing.any(
       (folder) =>
           folder.id != folderId &&
           folder.name.toLowerCase() == normalized.toLowerCase(),
     )) {
-      throw ArgumentError.value(name, 'name', 'Folder already exists.');
+      throw LibraryFolderNameError(name, duplicate: true);
     }
     await (update(libraryFolderRows)
           ..where((folder) => folder.id.equals(folderId)))
@@ -1548,4 +1544,16 @@ class AppDatabase extends _$AppDatabase {
       await delete(podcastRows).go();
     });
   }
+}
+
+/// A folder name that is empty, or [duplicate] of another folder's.
+class LibraryFolderNameError extends ArgumentError {
+  LibraryFolderNameError(String name, {this.duplicate = false})
+    : super.value(
+        name,
+        'name',
+        duplicate ? 'Folder already exists.' : 'Folder name cannot be empty.',
+      );
+
+  final bool duplicate;
 }

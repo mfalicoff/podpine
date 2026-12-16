@@ -1,11 +1,15 @@
+import '../../l10n/generated/app_localizations.dart';
+
 enum LibraryArtworkSize {
-  small('Small'),
-  medium('Medium'),
-  large('Large');
+  small,
+  medium,
+  large;
 
-  const LibraryArtworkSize(this.label);
-
-  final String label;
+  String label(AppLocalizations l10n) => switch (this) {
+    LibraryArtworkSize.small => l10n.artworkSmall,
+    LibraryArtworkSize.medium => l10n.artworkMedium,
+    LibraryArtworkSize.large => l10n.artworkLarge,
+  };
 
   static LibraryArtworkSize parse(String? value) => values.firstWhere(
     (size) => size.name == value,
@@ -14,13 +18,15 @@ enum LibraryArtworkSize {
 }
 
 enum LibrarySort {
-  title('A–Z'),
-  latest('Latest episode'),
-  unplayed('Most unplayed');
+  title,
+  latest,
+  unplayed;
 
-  const LibrarySort(this.label);
-
-  final String label;
+  String label(AppLocalizations l10n) => switch (this) {
+    LibrarySort.title => l10n.sortTitle,
+    LibrarySort.latest => l10n.sortLatestEpisode,
+    LibrarySort.unplayed => l10n.sortMostUnplayed,
+  };
 
   static LibrarySort parse(String? value) => values.firstWhere(
     (sort) => sort.name == value,

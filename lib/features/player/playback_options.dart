@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../../core/l10n.dart';
+
 enum SkipSilenceStrength {
   off,
   conservative,
@@ -7,10 +9,10 @@ enum SkipSilenceStrength {
   aggressive;
 
   String get label => switch (this) {
-    off => 'Off',
-    conservative => 'Conservative',
-    moderate => 'Moderate',
-    aggressive => 'Aggressive',
+    off => appStrings.silenceOff,
+    conservative => appStrings.silenceConservative,
+    moderate => appStrings.silenceModerate,
+    aggressive => appStrings.silenceAggressive,
   };
 
   static SkipSilenceStrength parse(String? value) => values.firstWhere(
@@ -160,14 +162,14 @@ class ChapterParser {
     if (row['toc'] == false) return null;
     final seconds = _seconds(row['startTime'] ?? row['start']);
     if (seconds == null || seconds < 0) return null;
-    final title = '${row['title'] ?? 'Chapter'}'.trim();
+    final title = '${row['title'] ?? ''}'.trim();
     final endSeconds = _seconds(row['endTime'] ?? row['end']);
     return PodcastChapter(
       start: Duration(milliseconds: (seconds * 1000).round()),
       end: endSeconds == null
           ? null
           : Duration(milliseconds: (endSeconds * 1000).round()),
-      title: title.isEmpty ? 'Chapter' : title,
+      title: title.isEmpty ? appStrings.chapter : title,
       imageUrl: _optionalText(row['img'] ?? row['imageUrl']),
       url: _optionalText(row['url']),
     );

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/downloads/download_models.dart';
+import '../../core/l10n.dart';
 import '../../providers.dart';
 import 'download_storage_screen.dart';
 
@@ -79,9 +80,12 @@ class _DownloadSettingsScreenState
   @override
   Widget build(BuildContext context) {
     final settings = _settings;
+    final l10n = context.l10n;
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isPodcast ? 'Podcast downloads' : 'Automatic downloads'),
+        title: Text(
+          _isPodcast ? l10n.podcastDownloads : l10n.automaticDownloads,
+        ),
         actions: [
           TextButton(
             onPressed: settings == null || _saving ? null : _save,
@@ -90,7 +94,7 @@ class _DownloadSettingsScreenState
                     dimension: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Text('Save'),
+                : Text(l10n.save),
           ),
         ],
       ),
@@ -101,16 +105,14 @@ class _DownloadSettingsScreenState
               children: [
                 if (_isPodcast) ...[
                   Text(
-                    widget.podcastTitle ?? 'This podcast',
+                    widget.podcastTitle ?? l10n.thisPodcast,
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   const SizedBox(height: 8),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Use custom rules'),
-                    subtitle: const Text(
-                      'Turn this off to inherit the global download rules.',
-                    ),
+                    title: Text(l10n.useCustomRules),
+                    subtitle: Text(l10n.useCustomRulesBody),
                     value: _usePodcastOverride,
                     onChanged: (value) =>
                         setState(() => _usePodcastOverride = value),
@@ -132,18 +134,14 @@ class _DownloadSettingsScreenState
                       children: [
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
-                          title: const Text(
-                            'Download new episodes automatically',
-                          ),
-                          subtitle: const Text(
-                            'Keeps the newest unplayed episodes available offline.',
-                          ),
+                          title: Text(l10n.downloadNewAutomatically),
+                          subtitle: Text(l10n.downloadNewAutomaticallyBody),
                           value: settings.automatic,
                           onChanged: (value) =>
                               _update(settings.copyWith(automatic: value)),
                         ),
                         _RuleDropdown<int>(
-                          title: 'Episode limit',
+                          title: l10n.episodeLimit,
                           value: settings.episodeLimit,
                           values: const [1, 2, 3, 5, 10, 20],
                           label: (value) => '$value',
@@ -152,28 +150,26 @@ class _DownloadSettingsScreenState
                         ),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
-                          title: const Text('Wi-Fi only'),
-                          subtitle: const Text(
-                            'Automatic downloads wait for Wi-Fi or Ethernet.',
-                          ),
+                          title: Text(l10n.wifiOnly),
+                          subtitle: Text(l10n.wifiOnlyBody),
                           value: settings.wifiOnly,
                           onChanged: (value) =>
                               _update(settings.copyWith(wifiOnly: value)),
                         ),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
-                          title: const Text('Only while charging'),
+                          title: Text(l10n.onlyWhileCharging),
                           value: settings.chargingOnly,
                           onChanged: (value) =>
                               _update(settings.copyWith(chargingOnly: value)),
                         ),
                         _RuleDropdown<int>(
-                          title: 'Keep free storage',
+                          title: l10n.keepFreeStorage,
                           value: settings.storageFloorBytes ~/ (1024 * 1024),
                           values: const [0, 100, 250, 500, 1024, 2048, 5120],
                           label: (value) => value >= 1024
-                              ? '${value ~/ 1024} GB'
-                              : '$value MB',
+                              ? l10n.sizeGigabytes(value ~/ 1024)
+                              : l10n.sizeMegabytes(value),
                           onChanged: (value) => _update(
                             settings.copyWith(
                               storageFloorBytes: value * 1024 * 1024,
@@ -181,13 +177,16 @@ class _DownloadSettingsScreenState
                           ),
                         ),
                         _RuleDropdown<PlayedDownloadRetention>(
-                          title: 'Delete played downloads',
+                          title: l10n.deletePlayedDownloads,
                           value: settings.retention,
                           values: PlayedDownloadRetention.values,
                           label: (value) => switch (value) {
-                            PlayedDownloadRetention.never => 'Never',
-                            PlayedDownloadRetention.immediate => 'Immediately',
-                            PlayedDownloadRetention.delayed => 'After a delay',
+                            PlayedDownloadRetention.never =>
+                              l10n.retentionNever,
+                            PlayedDownloadRetention.immediate =>
+                              l10n.retentionImmediately,
+                            PlayedDownloadRetention.delayed =>
+                              l10n.retentionDelayed,
                           },
                           onChanged: (value) =>
                               _update(settings.copyWith(retention: value)),
@@ -195,18 +194,16 @@ class _DownloadSettingsScreenState
                         if (settings.retention ==
                             PlayedDownloadRetention.delayed)
                           _RuleDropdown<int>(
-                            title: 'Deletion delay',
+                            title: l10n.deletionDelay,
                             value: settings.retentionDelayHours,
                             values: const [1, 6, 12, 24, 48, 72, 168, 720],
                             label: (value) => value < 24
-                                ? '$value hours'
-                                : value == 24
-                                ? '1 day'
+                                ? l10n.delayHours(value)
                                 : value < 168
-                                ? '${value ~/ 24} days'
+                                ? l10n.delayDays(value ~/ 24)
                                 : value == 168
-                                ? '1 week'
-                                : '30 days',
+                                ? l10n.delayOneWeek
+                                : l10n.delayDays(30),
                             onChanged: (value) => _update(
                               settings.copyWith(retentionDelayHours: value),
                             ),
@@ -235,11 +232,14 @@ class _StorageSettingsTile extends StatelessWidget {
             ? Icons.warning_amber_rounded
             : Icons.storage_rounded,
       ),
-      title: const Text('Manage download storage'),
+      title: Text(context.l10n.manageDownloadStorage),
       subtitle: Text(
         snapshot == null
-            ? 'Calculating storage use…'
-            : '${formatBytes(snapshot!.totalBytes)} across ${snapshot!.items.length} downloaded episodes',
+            ? context.l10n.calculatingStorage
+            : context.l10n.storageAcrossEpisodes(
+                formatBytes(snapshot!.totalBytes),
+                snapshot!.items.length,
+              ),
       ),
       trailing: const Icon(Icons.chevron_right_rounded),
       onTap: () => Navigator.of(context).push(
