@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/backend/podcast_backend.dart';
 import '../../core/metadata_sanitizer.dart';
 import '../../core/l10n.dart';
+import '../../core/theme.dart';
 import '../../providers.dart';
 import '../details/podcast_detail_screen.dart';
 import '../shared/artwork.dart';
@@ -73,18 +74,19 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
             child: Text(
               context.l10n.discover,
-              style: Theme.of(context).textTheme.headlineLarge,
+              style: Theme.of(context).textTheme.displaySmall,
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Row(
               children: [
                 Expanded(
                   child: TextField(
+                    style: Theme.of(context).textTheme.titleLarge,
                     controller: _controller,
                     textInputAction: TextInputAction.search,
                     onSubmitted: (_) => _search(),
@@ -108,7 +110,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
             child: DropdownButtonFormField<String>(
               initialValue: _provider,
               isExpanded: true,
@@ -172,41 +174,59 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       );
     }
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 28),
+      padding: const EdgeInsets.fromLTRB(0, 8, 0, 28),
       itemCount: _results.length,
       itemBuilder: (context, index) {
         final podcast = _results[index];
         final author = MetadataSanitizer.plainText(podcast.author);
-        return Card(
-          child: ListTile(
-            contentPadding: const EdgeInsets.all(11),
-            leading: Artwork(
-              id: podcast.podcastIndexId,
-              title: podcast.title,
-              url: podcast.artworkUrl,
-              size: 64,
+        final title = MetadataSanitizer.plainText(podcast.title);
+        final tokens = PodpineTokens.of(context);
+        return InkWell(
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => PodcastDetailScreen(podcast: podcast),
             ),
-            title: Text(
-              MetadataSanitizer.plainText(podcast.title).isEmpty
-                  ? context.l10n.untitledPodcast
-                  : MetadataSanitizer.plainText(podcast.title),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+          ),
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: tokens.rule)),
             ),
-            subtitle: Text(
-              author.isNotEmpty
-                  ? author
-                  : podcast.episodeCount > 0
-                  ? context.l10n.episodeCount(podcast.episodeCount)
-                  : context.l10n.podcast,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => PodcastDetailScreen(podcast: podcast),
-              ),
+            child: Row(
+              children: [
+                Artwork(
+                  id: podcast.podcastIndexId,
+                  title: podcast.title,
+                  url: podcast.artworkUrl,
+                  size: 64,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title.isEmpty ? context.l10n.untitledPodcast : title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        [
+                          if (author.isNotEmpty) author,
+                          if (podcast.episodeCount > 0)
+                            context.l10n.episodeCount(podcast.episodeCount),
+                        ].join(' — ').toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: tokens.mono(),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         );

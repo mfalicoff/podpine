@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/database/app_database.dart';
 import '../../core/downloads/download_actions.dart';
+import '../../core/l10n.dart';
+import '../../core/theme.dart';
 import '../../providers.dart';
 import '../shared/artwork.dart';
 import '../shared/episode_tile.dart';
@@ -25,37 +27,21 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
   Widget build(BuildContext context) {
     final database = ref.watch(databaseProvider);
     final app = ref.watch(appControllerProvider);
+    final unread = ref.watch(inboxUnreadCountProvider).valueOrNull ?? 0;
     return SafeArea(
       child: RefreshIndicator(
         onRefresh: app.refresh,
         child: CustomScrollView(
           slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 12, 4),
-              sliver: SliverToBoxAdapter(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+            SliverToBoxAdapter(
+              child: SectionHeading(
+                [
+                  if (unread > 0) context.l10n.sectionNewCount(unread),
+                  _sort.label,
+                ].join(' — '),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Inbox',
-                            style: Theme.of(context).textTheme.headlineLarge,
-                          ),
-                          const SizedBox(height: 5),
-                          Text(
-                            'Triage new episodes before they join your queue.',
-                            style: TextStyle(
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
                     IconButton(
                       tooltip: 'Inbox settings',
                       onPressed: _editGlobalSwipeSettings,
@@ -88,7 +74,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             SliverToBoxAdapter(
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
                 child: Row(
                   children: InboxFilter.values
                       .map(
@@ -458,29 +444,26 @@ class _SwipeBackground extends StatelessWidget {
   final Alignment alignment;
 
   @override
-  Widget build(BuildContext context) => Container(
-    alignment: alignment,
-    margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-    padding: const EdgeInsets.symmetric(horizontal: 24),
-    decoration: BoxDecoration(
-      color: action.color,
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(action.icon, color: Colors.white),
-        const SizedBox(height: 4),
-        Text(
-          action.label,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w700,
+  Widget build(BuildContext context) {
+    final tokens = PodpineTokens.of(context);
+    final (background, foreground) = action.colors(tokens);
+    return Container(
+      alignment: alignment,
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      color: background,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(action.icon, color: foreground),
+          const SizedBox(height: 4),
+          Text(
+            action.label.toUpperCase(),
+            style: tokens.mono(weight: FontWeight.w600, color: foreground),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 class _ActionDropdown extends StatelessWidget {
@@ -574,12 +557,11 @@ extension on InboxSwipeAction {
     InboxSwipeAction.playNext => Icons.playlist_play_rounded,
   };
 
-  Color get color => switch (this) {
-    InboxSwipeAction.remove => const Color(0xFFB54747),
-    InboxSwipeAction.togglePlayed => const Color(0xFF527A68),
-    InboxSwipeAction.download => const Color(0xFF476C91),
-    InboxSwipeAction.queue ||
-    InboxSwipeAction.playNext => const Color(0xFF315F51),
+  (Color, Color) colors(PodpineTokens t) => switch (this) {
+    InboxSwipeAction.remove => (t.danger, t.paper),
+    InboxSwipeAction.togglePlayed => (t.wash, t.ink),
+    InboxSwipeAction.download => (t.panelRaised, t.onPanel),
+    InboxSwipeAction.queue || InboxSwipeAction.playNext => (t.ink, t.paper),
   };
 
   String feedbackLabel(EpisodeRecord episode) => switch (this) {

@@ -164,7 +164,7 @@ void main() {
 
     await tester.tap(find.text('Accessible episode'));
     await tester.pump();
-    expect(find.text('Show notes'), findsOneWidget);
+    expect(find.text('SHOW NOTES'), findsOneWidget);
 
     semantics.dispose();
     await tester.pumpWidget(const SizedBox.shrink());

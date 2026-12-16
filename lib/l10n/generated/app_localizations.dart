@@ -1090,6 +1090,18 @@ abstract class AppLocalizations {
   /// **'Developer'**
   String get developer;
 
+  /// No description provided for @downloadsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads'**
+  String get downloadsSection;
+
+  /// No description provided for @downloadStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage'**
+  String get downloadStorage;
+
   /// No description provided for @account.
   ///
   /// In en, this message translates to:
@@ -1101,6 +1113,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} new'**
   String sectionNewCount(int count);
+
+  /// No description provided for @showCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 show} other{{count} shows}}'**
+  String showCount(int count);
 }
 
 class _AppLocalizationsDelegate

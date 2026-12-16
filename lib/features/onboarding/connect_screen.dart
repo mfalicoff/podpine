@@ -130,9 +130,6 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                         onPressed: app.busy ? null : _connect,
                         style: FilledButton.styleFrom(
                           minimumSize: const Size.fromHeight(54),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
                         ),
                         child: app.busy
                             ? const SizedBox(
@@ -142,7 +139,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                                   strokeWidth: 2,
                                 ),
                               )
-                            : Text(context.l10n.connectSecurely),
+                            : Text(context.l10n.connectSecurely.toUpperCase()),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -152,11 +149,8 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                         onPressed: app.busy ? null : app.enterDemo,
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size.fromHeight(52),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
                         ),
-                        child: Text(context.l10n.exploreDemo),
+                        child: Text(context.l10n.exploreDemo.toUpperCase()),
                       ),
                     ),
                     const SizedBox(height: 24),

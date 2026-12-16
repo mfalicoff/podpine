@@ -112,11 +112,12 @@ class SectionHeading extends StatelessWidget {
     final tokens = PodpineTokens.of(context);
     return Container(
       margin: const EdgeInsets.fromLTRB(20, 22, 20, 0),
-      padding: const EdgeInsets.only(bottom: 2),
+      padding: const EdgeInsets.only(bottom: 6),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: tokens.ink, width: 2)),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(
             child: Semantics(

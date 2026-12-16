@@ -86,7 +86,7 @@ void main() {
     await tester.tap(find.widgetWithText(ListTile, 'Favorites'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Favorites'), findsOneWidget);
+    expect(find.text('FAVORITES — 01'), findsOneWidget);
     final folder = await database
         .select(database.libraryFolderRows)
         .getSingle();

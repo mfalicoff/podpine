@@ -194,8 +194,18 @@ Done on `redesign/editorial`:
   missing artwork, mono `SectionHeading`, Settings screen.
 - At 150%+ text, covers step aside so titles never break mid-word.
 
-Next passes: Inbox and Library (drop their duplicate page titles, ruled
-lists), Podcast detail, full player as a route, Discover, Settings detail.
+- Second pass: Inbox (mono summary heading, editorial swipe colors), Library
+  (flat cover grid, signal "N new", folder headings), Podcast page (large
+  cover and title, pill subscribe, ruled episode list), Episode detail (Up
+  next-style hero, mono status line, ruled chapters), full player
+  (left-aligned, one mono status line, signal transport), Discover (ruled
+  results), Settings (adds automatic downloads and storage), onboarding
+  buttons, multi-select toolbar (inverted black bar), and dark-mode text
+  colors on the background sync screen.
+
+Still open: the full player is a bottom sheet, not a route; list-detail panes
+on tablet; demo episodes have no audio, so play actions are hidden in the
+demo's episode detail.
 
 ## Rebuild plan
 

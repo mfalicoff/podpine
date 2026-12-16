@@ -55,7 +55,7 @@ void main() {
     expect(find.text('Played episode'), findsNothing);
   });
 
-  testWidgets('continue listening opens the episode view', (tester) async {
+  testWidgets('an episode row opens the episode view', (tester) async {
     final database = AppDatabase(NativeDatabase.memory());
     final app = AppController(
       database,
@@ -82,7 +82,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(EpisodeDetailScreen), findsOneWidget);
-    expect(find.text('Episode'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(EpisodeDetailScreen),
+        matching: find.text('Continue this episode'),
+      ),
+      findsOneWidget,
+    );
   });
 }
 

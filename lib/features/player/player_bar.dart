@@ -217,81 +217,63 @@ class _FullPlayer extends ConsumerWidget {
         .clamp(1, double.infinity)
         .toDouble();
     final showNotes = MetadataSanitizer.plainText(episode.description);
+    final tokens = PodpineTokens.of(context);
+    final speed =
+        '${player.speed.toStringAsFixed(player.speed % 1 == 0 ? 1 : 2)}×'
+        '${player.hasPodcastSpeedOverride ? ' (${context.l10n.podcast})' : ''}';
+    final silence =
+        '${context.l10n.silence} ${player.skipSilence.label}'
+        '${player.hasPodcastSkipSilenceOverride ? ' (${context.l10n.podcast})' : ''}';
+    final sleep = player.sleepAtEpisodeEnd
+        ? context.l10n.endOfEpisode
+        : switch (player.sleepTimerRemaining) {
+            final remaining? => context.l10n.minutesShort(
+              remaining.inMinutes + 1,
+            ),
+            null => null,
+          };
+    final covers = PodpineTheme.roomForCovers(context);
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(28, 18, 28, 26),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 26),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 42,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Theme.of(
-                  context,
-                ).colorScheme.onSurfaceVariant.withValues(alpha: .65),
-                borderRadius: BorderRadius.circular(4),
+            Center(child: Container(width: 40, height: 3, color: tokens.rule)),
+            const SizedBox(height: 22),
+            Text(
+              episode.podcastTitle.toUpperCase(),
+              style: tokens.mono(
+                size: 12,
+                weight: FontWeight.w600,
+                color: player.isPlaying ? tokens.signal : tokens.ink,
               ),
             ),
-            const SizedBox(height: 26),
-            Artwork(
-              id: episode.podcastId,
-              title: episode.podcastTitle,
-              url: episode.artworkUrl,
-              size: (MediaQuery.sizeOf(context).width - 56).clamp(120, 230),
-            ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 14),
+            if (covers) ...[
+              Artwork(
+                id: episode.podcastId,
+                title: episode.podcastTitle,
+                url: episode.artworkUrl,
+                size: (MediaQuery.sizeOf(context).width - 40).clamp(120, 280),
+              ),
+              const SizedBox(height: 20),
+            ],
             Text(
               episode.title,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.headlineMedium,
+              style: covers
+                  ? Theme.of(context).textTheme.headlineLarge
+                  : Theme.of(context).textTheme.headlineSmall,
             ),
-            const SizedBox(height: 7),
-            Text(
-              episode.podcastTitle,
-              style: TextStyle(
-                fontFamily: PodpineTheme.monoFamily,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
+            const SizedBox(height: 8),
             if (player.currentChapter case final chapter?) ...[
-              const SizedBox(height: 8),
-              Text(
-                chapter.title,
-                style: TextStyle(
-                  fontFamily: PodpineTheme.monoFamily,
-                  color: Theme.of(context).colorScheme.primary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              Text(chapter.title.toUpperCase(), style: tokens.mono()),
+              const SizedBox(height: 6),
             ],
-            const SizedBox(height: 12),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _SettingChip(
-                  icon: Icons.speed_rounded,
-                  label:
-                      '${player.speed.toStringAsFixed(player.speed % 1 == 0 ? 1 : 2)}×${player.hasPodcastSpeedOverride ? ' · podcast' : ''}',
-                ),
-                _SettingChip(
-                  icon: Icons.graphic_eq_rounded,
-                  label:
-                      '${player.skipSilence.label}${player.hasPodcastSkipSilenceOverride ? ' · podcast' : ''}',
-                ),
-                if (player.sleepAtEpisodeEnd)
-                  _SettingChip(
-                    icon: Icons.bedtime_outlined,
-                    label: context.l10n.endOfEpisode,
-                  )
-                else if (player.sleepTimerRemaining case final remaining?)
-                  _SettingChip(
-                    icon: Icons.bedtime_outlined,
-                    label: context.l10n.minutesShort(remaining.inMinutes + 1),
-                  ),
-              ],
+            Text(
+              [speed, silence, ?sleep].join(' — ').toUpperCase(),
+              style: tokens.mono(color: tokens.ink),
             ),
             const SizedBox(height: 20),
             Slider(
@@ -302,36 +284,27 @@ class _FullPlayer extends ConsumerWidget {
               max: max,
               onChanged: (value) =>
                   player.seek(Duration(milliseconds: value.round())),
+              activeColor: tokens.signal,
+              thumbColor: tokens.signal,
               semanticFormatterCallback: (value) =>
                   '${context.l10n.playbackPosition} ${_time(Duration(milliseconds: value.round()))}',
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    _time(player.position),
-                    style: TextStyle(
-                      fontFamily: PodpineTheme.monoFamily,
-                      fontSize: 11,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
+                  Text(_time(player.position), style: tokens.mono(size: 12)),
                   Text(
                     '-${_time(player.duration - player.position)}',
-                    style: TextStyle(
-                      fontFamily: PodpineTheme.monoFamily,
-                      fontSize: 11,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+                    style: tokens.mono(size: 12),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 12),
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 IconButton(
                   tooltip: context.l10n.skipBack,
@@ -369,7 +342,6 @@ class _FullPlayer extends ConsumerWidget {
             ),
             const SizedBox(height: 8),
             Wrap(
-              alignment: WrapAlignment.center,
               spacing: 4,
               children: [
                 TextButton.icon(
@@ -396,30 +368,32 @@ class _FullPlayer extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 18),
-            const Divider(),
-            const SizedBox(height: 10),
-            SizedBox(
+            Container(
               width: double.infinity,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    context.l10n.showNotes,
-                    style: Theme.of(context).textTheme.titleLarge,
+              padding: const EdgeInsets.only(bottom: 2),
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: tokens.ink, width: 2)),
+              ),
+              child: Semantics(
+                header: true,
+                child: Text(
+                  context.l10n.showNotes.toUpperCase(),
+                  style: tokens.mono(
+                    size: 12,
+                    weight: FontWeight.w600,
+                    color: tokens.ink,
                   ),
-                  const SizedBox(height: 9),
-                  if (showNotes.isEmpty)
-                    Text(
-                      context.l10n.noShowNotes,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    )
-                  else
-                    LinkifiedText(showNotes),
-                ],
+                ),
               ),
             ),
+            const SizedBox(height: 12),
+            if (showNotes.isEmpty)
+              Text(
+                context.l10n.noShowNotes,
+                style: TextStyle(color: tokens.graphite),
+              )
+            else
+              LinkifiedText(showNotes),
           ],
         ),
       ),
@@ -638,30 +612,6 @@ class _FullPlayer extends ConsumerWidget {
             ),
         ],
       ),
-    ),
-  );
-}
-
-class _SettingChip extends StatelessWidget {
-  const _SettingChip({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-    decoration: BoxDecoration(
-      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
-      borderRadius: BorderRadius.circular(99),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 15),
-        const SizedBox(width: 5),
-        Text(label, style: Theme.of(context).textTheme.labelMedium),
-      ],
     ),
   );
 }

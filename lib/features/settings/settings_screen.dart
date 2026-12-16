@@ -5,6 +5,8 @@ import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../providers.dart';
 import '../developer/background_sync_status_screen.dart';
+import '../downloads/download_settings_screen.dart';
+import '../downloads/download_storage_screen.dart';
 import '../shared/artwork.dart';
 
 /// Reached from the avatar in the bottom bar.
@@ -52,6 +54,23 @@ class SettingsScreen extends ConsumerWidget {
             label: l10n.theme,
             value: themeLabel.toUpperCase(),
             onTap: () => _showThemeDialog(context, ref),
+          ),
+          SectionHeading(l10n.downloadsSection),
+          _Row(
+            label: l10n.automaticDownloadSettings,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const DownloadSettingsScreen(),
+              ),
+            ),
+          ),
+          _Row(
+            label: l10n.downloadStorage,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const DownloadStorageScreen(),
+              ),
+            ),
           ),
           SectionHeading(l10n.developer),
           _Row(

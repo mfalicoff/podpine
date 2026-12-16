@@ -572,10 +572,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get developer => 'Developer';
 
   @override
+  String get downloadsSection => 'Downloads';
+
+  @override
+  String get downloadStorage => 'Storage';
+
+  @override
   String get account => 'Account';
 
   @override
   String sectionNewCount(int count) {
     return '$count new';
+  }
+
+  @override
+  String showCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count shows',
+      one: '1 show',
+    );
+    return '$_temp0';
   }
 }

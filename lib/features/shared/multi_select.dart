@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/database/app_database.dart';
 import '../../core/l10n.dart';
+import '../../core/theme.dart';
 import '../../providers.dart';
 
 class MultiSelectionController {
@@ -98,8 +99,24 @@ class MultiSelectToolbar extends StatelessWidget {
   final List<MultiSelectAction> actions;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Theme.of(context).colorScheme.secondaryContainer,
+  Widget build(BuildContext context) {
+    final tokens = PodpineTokens.of(context);
+    return IconButtonTheme(
+      data: IconButtonThemeData(
+        style: ButtonStyle(
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.disabled)
+                ? tokens.onPanelMuted
+                : tokens.onPanel,
+          ),
+        ),
+      ),
+      child: _toolbar(context, tokens),
+    );
+  }
+
+  Widget _toolbar(BuildContext context, PodpineTokens tokens) => Material(
+    color: tokens.panel,
     child: Padding(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
       child: Row(
@@ -112,7 +129,11 @@ class MultiSelectToolbar extends StatelessWidget {
           Expanded(
             child: Text(
               context.l10n.selectedCount(selectedCount, totalCount),
-              style: Theme.of(context).textTheme.titleSmall,
+              style: tokens.mono(
+                size: 12,
+                weight: FontWeight.w600,
+                color: tokens.onPanel,
+              ),
             ),
           ),
           PopupMenuButton<SelectionRange>(
@@ -134,6 +155,7 @@ class MultiSelectToolbar extends StatelessWidget {
                 child: Text(context.l10n.selectAllBelow),
               ),
             ],
+            iconColor: tokens.onPanel,
             icon: const Icon(Icons.select_all_rounded),
           ),
           PopupMenuButton<MultiSelectAction>(
@@ -152,6 +174,9 @@ class MultiSelectToolbar extends StatelessWidget {
                   ),
                 )
                 .toList(growable: false),
+            iconColor: selectedCount > 0 && actions.isNotEmpty
+                ? tokens.onPanel
+                : tokens.onPanelMuted,
             icon: const Icon(Icons.more_vert_rounded),
           ),
         ],

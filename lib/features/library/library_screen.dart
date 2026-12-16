@@ -45,72 +45,59 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     return SafeArea(
       child: CustomScrollView(
         slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 6),
-            sliver: SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+          SliverToBoxAdapter(
+            child: SectionHeading(
+              podcasts.valueOrNull == null
+                  ? context.l10n.library
+                  : context.l10n.showCount(podcasts.valueOrNull!.length),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          context.l10n.library,
-                          style: Theme.of(context).textTheme.headlineLarge,
-                        ),
-                      ),
-                      if (!_selection.isActive) ...[
-                        IconButton(
-                          tooltip: 'Customize library',
-                          onPressed: _openLibrarySettings,
-                          icon: const Icon(Icons.tune_rounded),
-                        ),
-                        IconButton(
-                          tooltip: context.l10n.selectPodcasts,
-                          onPressed: () => setState(_selection.begin),
-                          icon: const Icon(Icons.checklist_rounded),
-                        ),
-                      ],
-                      IconButton(
-                        tooltip: context.l10n.automaticDownloadSettings,
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const DownloadSettingsScreen(),
-                          ),
-                        ),
-                        icon: const Icon(Icons.download_for_offline_outlined),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    context.l10n.subscriptionsSaved,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  if (!_selection.isActive) ...[
+                    IconButton(
+                      tooltip: 'Customize library',
+                      onPressed: _openLibrarySettings,
+                      icon: const Icon(Icons.tune_rounded),
                     ),
-                  ),
-                  if (downloads.isLowStorage) ...[
-                    const SizedBox(height: 12),
-                    Card(
-                      margin: EdgeInsets.zero,
-                      color: Theme.of(context).colorScheme.errorContainer,
-                      child: ListTile(
-                        leading: const Icon(Icons.warning_amber_rounded),
-                        title: Text(context.l10n.lowStorage),
-                        subtitle: Text(context.l10n.lowStorageBody),
-                        trailing: const Icon(Icons.chevron_right_rounded),
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const DownloadStorageScreen(),
-                          ),
-                        ),
-                      ),
+                    IconButton(
+                      tooltip: context.l10n.selectPodcasts,
+                      onPressed: () => setState(_selection.begin),
+                      icon: const Icon(Icons.checklist_rounded),
                     ),
                   ],
+                  IconButton(
+                    tooltip: context.l10n.automaticDownloadSettings,
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const DownloadSettingsScreen(),
+                      ),
+                    ),
+                    icon: const Icon(Icons.download_for_offline_outlined),
+                  ),
                 ],
               ),
             ),
           ),
+          if (downloads.isLowStorage)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                child: Material(
+                  color: Theme.of(context).colorScheme.errorContainer,
+                  child: ListTile(
+                    leading: const Icon(Icons.warning_amber_rounded),
+                    title: Text(context.l10n.lowStorage),
+                    subtitle: Text(context.l10n.lowStorageBody),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const DownloadStorageScreen(),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ...podcasts.when(
             data: (items) => _libraryContent(
               items,
@@ -205,33 +192,16 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       for (final group in groups) ...[
         if (group.title != null)
           SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-              child: Row(
-                children: [
-                  const Icon(Icons.folder_outlined, size: 20),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      group.title!,
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                  ),
-                  Text(
-                    '${group.podcasts.length}',
-                    style: Theme.of(
-                      context,
-                    ).textTheme.labelMedium?.copyWith(color: Colors.black45),
-                  ),
-                ],
-              ),
+            child: SectionHeading(
+              '${group.title!} — '
+              '${group.podcasts.length.toString().padLeft(2, '0')}',
             ),
           ),
         SliverPadding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
           sliver: SliverLayoutBuilder(
             builder: (context, constraints) {
-              const spacing = 14.0;
+              const spacing = 16.0;
               final columns = _columnCount(
                 constraints.crossAxisExtent,
                 preferences.artworkSize,
@@ -243,7 +213,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 itemCount: group.podcasts.length,
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: columns,
-                  mainAxisExtent: cardWidth + 72,
+                  mainAxisExtent:
+                      cardWidth +
+                      76 * MediaQuery.textScalerOf(context).scale(1),
                   crossAxisSpacing: spacing,
                   mainAxisSpacing: spacing,
                 ),
@@ -461,18 +433,19 @@ class _PodcastCard extends StatelessWidget {
   final VoidCallback onToggleSelection;
 
   @override
-  Widget build(BuildContext context) => Card(
-    margin: EdgeInsets.zero,
-    color: selected ? Theme.of(context).colorScheme.secondaryContainer : null,
-    child: InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onLongPress: onLongPress,
-      onTap: onTap,
-      child: Stack(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
+  Widget build(BuildContext context) {
+    final tokens = PodpineTokens.of(context);
+    final meta = podcast.author.isEmpty
+        ? context.l10n.episodeCount(podcast.episodeCount)
+        : podcast.author;
+    return Material(
+      color: selected ? tokens.wash : Colors.transparent,
+      child: InkWell(
+        onLongPress: onLongPress,
+        onTap: onTap,
+        child: Stack(
+          children: [
+            Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
@@ -485,73 +458,70 @@ class _PodcastCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(height: 11),
-                Text(
-                  podcast.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleMedium,
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        podcast.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                    if (!selectionMode)
+                      SizedBox.square(
+                        dimension: 40,
+                        child: IconButton(
+                          tooltip: 'Organize ${podcast.title}',
+                          padding: EdgeInsets.zero,
+                          iconSize: 18,
+                          onPressed: onOrganize,
+                          icon: const Icon(Icons.drive_file_move_outline),
+                        ),
+                      ),
+                  ],
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  podcast.author.isEmpty
-                      ? context.l10n.episodeCount(podcast.episodeCount)
-                      : podcast.author,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: PodpineTheme.monoFamily,
-                    fontSize: 11,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                if (unplayedCount > 0)
+                  Semantics(
+                    container: true,
+                    excludeSemantics: true,
+                    label:
+                        '$unplayedCount unplayed ${unplayedCount == 1 ? 'episode' : 'episodes'}',
+                    child: Text(
+                      context.l10n.sectionNewCount(unplayedCount).toUpperCase(),
+                      style: tokens.mono(
+                        weight: FontWeight.w600,
+                        color: tokens.signal,
+                      ),
+                    ),
+                  )
+                else
+                  Text(
+                    meta.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: tokens.mono(),
                   ),
-                ),
               ],
             ),
-          ),
-          if (unplayedCount > 0)
-            Positioned(
-              top: 8,
-              left: 8,
-              child: Semantics(
-                container: true,
-                excludeSemantics: true,
-                label:
-                    '$unplayedCount unplayed ${unplayedCount == 1 ? 'episode' : 'episodes'}',
-                child: Badge(
-                  largeSize: 22,
-                  label: Text(unplayedCount > 99 ? '99+' : '$unplayedCount'),
+            if (selectionMode)
+              Positioned(
+                top: 4,
+                right: 4,
+                child: Material(
+                  color: tokens.paper,
+                  child: Checkbox(
+                    value: selected,
+                    onChanged: (_) => onToggleSelection(),
+                  ),
                 ),
               ),
-            ),
-          if (selectionMode)
-            Positioned(
-              top: 4,
-              right: 4,
-              child: Checkbox(
-                value: selected,
-                onChanged: (_) => onToggleSelection(),
-              ),
-            )
-          else
-            Positioned(
-              top: 4,
-              right: 4,
-              child: Material(
-                color: Colors.white.withValues(alpha: .9),
-                shape: const CircleBorder(),
-                child: IconButton(
-                  tooltip: 'Organize ${podcast.title}',
-                  visualDensity: VisualDensity.compact,
-                  iconSize: 19,
-                  onPressed: onOrganize,
-                  icon: const Icon(Icons.drive_file_move_outline),
-                ),
-              ),
-            ),
-        ],
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _LibrarySettingsSheet extends ConsumerWidget {

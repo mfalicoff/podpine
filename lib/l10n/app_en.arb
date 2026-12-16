@@ -180,7 +180,11 @@
   "demoServer": "Demo library",
   "appearance": "Appearance",
   "developer": "Developer",
+  "downloadsSection": "Downloads",
+  "downloadStorage": "Storage",
   "account": "Account",
   "sectionNewCount": "{count} new",
+  "showCount": "{count, plural, =1{1 show} other{{count} shows}}",
+  "@showCount": {"placeholders": {"count": {"type": "int"}}},
   "@sectionNewCount": {"placeholders": {"count": {"type": "int"}}}
 }

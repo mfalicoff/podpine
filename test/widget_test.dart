@@ -30,8 +30,8 @@ void main() {
     await tester.pump();
 
     expect(find.text('Your podcasts,\nwherever you listen.'), findsOneWidget);
-    expect(find.text('Connect securely'), findsOneWidget);
-    expect(find.text('Explore with a demo library'), findsOneWidget);
+    expect(find.text('CONNECT SECURELY'), findsOneWidget);
+    expect(find.text('EXPLORE WITH A DEMO LIBRARY'), findsOneWidget);
   });
 
   testWidgets('full player shows sanitized episode show notes', (tester) async {
@@ -78,7 +78,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('Show notes'), findsOneWidget);
+    expect(find.text('SHOW NOTES'), findsOneWidget);
     expect(find.text('These are the show notes & links.'), findsOneWidget);
     expect(find.textContaining('alert(1)'), findsNothing);
   });

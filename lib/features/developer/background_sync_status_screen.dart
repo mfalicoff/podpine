@@ -236,13 +236,20 @@ class _MutationRow extends StatelessWidget {
                   mutation.type.replaceAll('_', ' '),
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
-                Text(subtitle, style: const TextStyle(color: Colors.black54)),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
                 if (mutation.lastError != null) ...[
                   const SizedBox(height: 3),
                   Text(
                     mutation.lastError!,
                     style: TextStyle(
-                      color: failed ? Colors.red.shade700 : Colors.black54,
+                      color: failed
+                          ? Theme.of(context).colorScheme.error
+                          : Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],
@@ -338,7 +345,12 @@ class _StatusRow extends StatelessWidget {
       children: [
         SizedBox(
           width: 128,
-          child: Text(label, style: const TextStyle(color: Colors.black54)),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
         ),
         Expanded(child: SelectableText(value)),
       ],

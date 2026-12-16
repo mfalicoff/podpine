@@ -12,6 +12,7 @@ import '../../core/downloads/download_models.dart';
 import '../../core/downloads/download_actions.dart';
 import '../../core/metadata_sanitizer.dart';
 import '../../core/l10n.dart';
+import '../../core/theme.dart';
 import '../../providers.dart';
 import '../shared/artwork.dart';
 import '../shared/multi_select.dart';
@@ -132,7 +133,6 @@ class _PodcastDetailScreenState extends ConsumerState<PodcastDetailScreen> {
     _selection.retain(localEpisodes.map((episode) => episode.id));
     return Scaffold(
       appBar: AppBar(
-        title: Text(context.l10n.podcast),
         actions: [
           IconButton(
             tooltip: context.l10n.podcastDownloadSettings,
@@ -165,92 +165,70 @@ class _PodcastDetailScreenState extends ConsumerState<PodcastDetailScreen> {
           : RefreshIndicator(
               onRefresh: _refresh,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(18, 8, 18, 40),
+                padding: const EdgeInsets.only(bottom: 40),
                 children: [
-                  _PodcastHeader(podcast: podcast),
+                  _pad(_PodcastHeader(podcast: podcast)),
                   const SizedBox(height: 18),
-                  FilledButton.icon(
-                    onPressed: _changingSubscription
-                        ? null
-                        : _toggleSubscription,
-                    icon: _changingSubscription
-                        ? const SizedBox.square(
-                            dimension: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Icon(
-                            bundle.subscribed
-                                ? Icons.check_rounded
-                                : Icons.add_rounded,
-                          ),
-                    label: Text(
-                      bundle.subscribed
-                          ? context.l10n.subscribed
-                          : context.l10n.subscribe,
+                  _pad(
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: _subscribeButton(bundle.subscribed),
                     ),
                   ),
                   if (_error != null) ...[
                     const SizedBox(height: 12),
-                    _Notice(message: _error!),
+                    _pad(_Notice(message: _error!)),
                   ],
-                  const SizedBox(height: 24),
                   if (MetadataSanitizer.plainText(
                     podcast.description,
                   ).isNotEmpty) ...[
-                    Text(
-                      context.l10n.about,
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    const SizedBox(height: 8),
-                    LinkifiedText(
-                      MetadataSanitizer.plainText(podcast.description),
-                    ),
-                    const SizedBox(height: 18),
-                  ],
-                  if (podcast.categories.isNotEmpty)
-                    Wrap(
-                      spacing: 7,
-                      runSpacing: 7,
-                      children: podcast.categories
-                          .map(
-                            (category) => Chip(
-                              label: Text(
-                                MetadataSanitizer.plainText(category),
-                              ),
-                              visualDensity: VisualDensity.compact,
-                            ),
-                          )
-                          .toList(),
-                    ),
-                  if (podcast.categories.isNotEmpty) const SizedBox(height: 14),
-                  _SafeLink(
-                    label: context.l10n.website,
-                    value: podcast.websiteUrl,
-                  ),
-                  _SafeLink(
-                    label: context.l10n.feedUrl,
-                    value: podcast.feedUrl,
-                  ),
-                  const SizedBox(height: 25),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          context.l10n.episodes,
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
+                    SectionHeading(context.l10n.about),
+                    const SizedBox(height: 10),
+                    _pad(
+                      LinkifiedText(
+                        MetadataSanitizer.plainText(podcast.description),
                       ),
-                      if (podcast.episodeCount > 0)
-                        Text(context.l10n.totalCount(podcast.episodeCount)),
-                      if (localEpisodes.isNotEmpty && !_selection.isActive)
-                        IconButton(
-                          tooltip: context.l10n.selectEpisodes,
-                          onPressed: () => setState(_selection.begin),
-                          icon: const Icon(Icons.checklist_rounded),
-                        ),
-                    ],
+                    ),
+                  ],
+                  if (podcast.categories.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    _pad(
+                      Text(
+                        podcast.categories
+                            .map(MetadataSanitizer.plainText)
+                            .join(' / ')
+                            .toUpperCase(),
+                        style: PodpineTokens.of(context).mono(),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 6),
+                  _pad(
+                    _SafeLink(
+                      label: context.l10n.website,
+                      value: podcast.websiteUrl,
+                    ),
                   ),
-                  const SizedBox(height: 8),
+                  _pad(
+                    _SafeLink(
+                      label: context.l10n.feedUrl,
+                      value: podcast.feedUrl,
+                    ),
+                  ),
+                  SectionHeading(
+                    [
+                      context.l10n.episodes,
+                      if (podcast.episodeCount > 0)
+                        podcast.episodeCount.toString().padLeft(2, '0'),
+                    ].join(' — '),
+                    trailing: localEpisodes.isNotEmpty && !_selection.isActive
+                        ? IconButton(
+                            tooltip: context.l10n.selectEpisodes,
+                            onPressed: () => setState(_selection.begin),
+                            icon: const Icon(Icons.checklist_rounded),
+                          )
+                        : null,
+                  ),
                   if (_selection.isActive) ...[
                     MultiSelectToolbar(
                       selectedCount: _selection.count,
@@ -268,7 +246,7 @@ class _PodcastDetailScreenState extends ConsumerState<PodcastDetailScreen> {
                   ],
                   if (bundle.episodes.isEmpty)
                     Padding(
-                      padding: EdgeInsets.symmetric(vertical: 36),
+                      padding: const EdgeInsets.symmetric(vertical: 36),
                       child: EmptyState(
                         icon: Icons.podcasts_outlined,
                         title: context.l10n.noEpisodesAvailable,
@@ -298,6 +276,29 @@ class _PodcastDetailScreenState extends ConsumerState<PodcastDetailScreen> {
               ),
             ),
     );
+  }
+
+  static Widget _pad(Widget child) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 20),
+    child: child,
+  );
+
+  Widget _subscribeButton(bool subscribed) {
+    final busy = _changingSubscription;
+    final icon = busy
+        ? const SizedBox.square(
+            dimension: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : Icon(subscribed ? Icons.check_rounded : Icons.add_rounded);
+    final label = Text(
+      (subscribed ? context.l10n.subscribed : context.l10n.subscribe)
+          .toUpperCase(),
+    );
+    final onPressed = busy ? null : _toggleSubscription;
+    return subscribed
+        ? OutlinedButton.icon(onPressed: onPressed, icon: icon, label: label)
+        : FilledButton.icon(onPressed: onPressed, icon: icon, label: label);
   }
 
   List<MultiSelectAction> _episodeActions(List<EpisodeRecord> episodes) =>
@@ -342,49 +343,46 @@ class _PodcastHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
+      final tokens = PodpineTokens.of(context);
+      final narrow = constraints.maxWidth < 520;
+      final title = MetadataSanitizer.plainText(podcast.title);
+      final author = MetadataSanitizer.plainText(podcast.author);
       final artwork = Artwork(
         id: podcast.id == 0 ? podcast.podcastIndexId : podcast.id,
         title: podcast.title,
         url: podcast.artworkUrl,
-        size: constraints.maxWidth < 520 ? 112 : 126,
+        size: narrow ? 168 : 200,
       );
       final details = Column(
-        crossAxisAlignment: constraints.maxWidth < 520
-            ? CrossAxisAlignment.center
-            : CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            MetadataSanitizer.plainText(podcast.title).isEmpty
-                ? context.l10n.untitledPodcast
-                : MetadataSanitizer.plainText(podcast.title),
-            style: Theme.of(context).textTheme.headlineSmall,
+            title.isEmpty ? context.l10n.untitledPodcast : title,
+            style: Theme.of(context).textTheme.displaySmall,
           ),
-          if (MetadataSanitizer.plainText(podcast.author).isNotEmpty) ...[
-            const SizedBox(height: 7),
-            Text(MetadataSanitizer.plainText(podcast.author)),
-          ],
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 7,
-            runSpacing: 7,
-            children: [
+          Text(
+            [
+              if (author.isNotEmpty) author,
               if (podcast.episodeCount > 0)
-                Chip(
-                  label: Text(context.l10n.episodeCount(podcast.episodeCount)),
-                ),
-              if (podcast.explicit) Chip(label: Text(context.l10n.explicit)),
-            ],
+                context.l10n.episodeCount(podcast.episodeCount),
+              if (podcast.explicit) context.l10n.explicit,
+            ].join(' — ').toUpperCase(),
+            style: tokens.mono(),
           ),
         ],
       );
-      if (constraints.maxWidth < 520) {
-        return Column(children: [artwork, const SizedBox(height: 16), details]);
+      if (narrow) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [artwork, const SizedBox(height: 18), details],
+        );
       }
       return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           artwork,
-          const SizedBox(width: 18),
+          const SizedBox(width: 24),
           Expanded(child: details),
         ],
       );
@@ -444,38 +442,13 @@ class _EpisodeCard extends StatelessWidget {
             Localizations.localeOf(context).toLanguageTag(),
           ).format(episode.publishedAt.toLocal());
     final minutes = (episode.durationSeconds / 60).round();
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: ListTile(
-        selected: selected,
-        selectedTileColor: Theme.of(context).colorScheme.secondaryContainer,
-        contentPadding: const EdgeInsets.all(12),
-        leading: selectionMode
-            ? Checkbox(value: selected, onChanged: (_) => onSelected?.call())
-            : Artwork(
-                id: episode.id,
-                title: episode.title,
-                url: episode.artworkUrl,
-                size: 58,
-              ),
-        title: Text(
-          MetadataSanitizer.plainText(episode.title).isEmpty
-              ? context.l10n.untitledEpisode
-              : MetadataSanitizer.plainText(episode.title),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle: Text(
-          [
-            ?date,
-            if (minutes > 0) context.l10n.minutesShort(minutes),
-            if (local?.downloaded ?? episode.downloaded)
-              context.l10n.downloaded,
-          ].join(' · '),
-        ),
-        trailing: selectionMode
-            ? null
-            : const Icon(Icons.chevron_right_rounded),
+    final tokens = PodpineTokens.of(context);
+    final played = local?.completed ?? episode.completed;
+    final title = MetadataSanitizer.plainText(episode.title);
+    return Semantics(
+      button: true,
+      selected: selectionMode ? selected : null,
+      child: InkWell(
         onLongPress: onLongPress,
         onTap: selectionMode
             ? onSelected
@@ -487,6 +460,49 @@ class _EpisodeCard extends StatelessWidget {
                   ),
                 ),
               ),
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          decoration: BoxDecoration(
+            color: selected ? tokens.wash : null,
+            border: Border(bottom: BorderSide(color: tokens.rule)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (selectionMode) ...[
+                Checkbox(value: selected, onChanged: (_) => onSelected?.call()),
+                const SizedBox(width: 4),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title.isEmpty ? context.l10n.untitledEpisode : title,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: played ? tokens.dim : tokens.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      [
+                        ?date,
+                        if (minutes > 0) context.l10n.minutesShort(minutes),
+                        if (played) context.l10n.played,
+                        if (local?.downloaded ?? episode.downloaded)
+                          context.l10n.downloaded,
+                      ].join(' — ').toUpperCase(),
+                      style: tokens.mono(),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -524,86 +540,117 @@ class EpisodeDetailScreen extends ConsumerWidget {
             Localizations.localeOf(context).toLanguageTag(),
           ).format(episode.publishedAt.toLocal());
     final duration = _duration(episode.durationSeconds);
+    final tokens = PodpineTokens.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    final title = MetadataSanitizer.plainText(episode.title);
+    final show = MetadataSanitizer.plainText(episode.podcastTitle);
+    final played = local?.completed ?? episode.completed;
+    final position = local?.positionSeconds ?? episode.positionSeconds;
+    final status = [
+      published,
+      if (duration.isNotEmpty) duration,
+      if (played)
+        context.l10n.played
+      else if (position > 0)
+        context.l10n.inProgress,
+      if (local?.queued ?? episode.queued) context.l10n.queued,
+      if (local?.downloaded ?? episode.downloaded) context.l10n.downloaded,
+    ].join(' — ').toUpperCase();
+    final canPlay = local != null && local.audioUrl.isNotEmpty;
+    final covers = PodpineTheme.roomForCovers(context);
     return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.episode)),
+      appBar: AppBar(),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+        padding: const EdgeInsets.only(bottom: 40),
         children: [
-          Center(
-            child: Artwork(
-              id: episode.id,
-              title: episode.title,
-              url: episode.artworkUrl,
-              size: 210,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (show.isNotEmpty) ...[
+                            Text(
+                              show.toUpperCase(),
+                              style: tokens.mono(
+                                size: 12,
+                                weight: FontWeight.w600,
+                                color: tokens.ink,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                          ],
+                          Text(
+                            title.isEmpty
+                                ? context.l10n.untitledEpisode
+                                : title,
+                            style: covers
+                                ? textTheme.headlineLarge
+                                : textTheme.headlineSmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (covers) ...[
+                      const SizedBox(width: 14),
+                      Artwork(
+                        id: episode.podcastId,
+                        title: episode.podcastTitle,
+                        url: episode.artworkUrl,
+                        size: 84,
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(status, style: tokens.mono()),
+                const SizedBox(height: 18),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (canPlay)
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: tokens.signal,
+                          foregroundColor: tokens.onSignal,
+                        ),
+                        onPressed: () => ref
+                            .read(playerControllerProvider)
+                            .playEpisode(local),
+                        icon: const Icon(Icons.play_arrow_rounded),
+                        label: Text(
+                          (local.positionSeconds > 0
+                                  ? context.l10n.resume
+                                  : context.l10n.play)
+                              .toUpperCase(),
+                        ),
+                      ),
+                    if (local != null)
+                      _DownloadControls(episode: local, job: download),
+                  ],
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 22),
-          Text(
-            MetadataSanitizer.plainText(episode.title).isEmpty
-                ? context.l10n.untitledEpisode
-                : MetadataSanitizer.plainText(episode.title),
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
-          if (MetadataSanitizer.plainText(episode.podcastTitle).isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(MetadataSanitizer.plainText(episode.podcastTitle)),
-          ],
-          const SizedBox(height: 10),
-          Text([published, if (duration.isNotEmpty) duration].join(' · ')),
-          const SizedBox(height: 14),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              if (local?.completed ?? episode.completed)
-                Chip(label: Text(context.l10n.played))
-              else if ((local?.positionSeconds ?? episode.positionSeconds) > 0)
-                Chip(label: Text(context.l10n.inProgress)),
-              if (local?.queued ?? episode.queued)
-                Chip(label: Text(context.l10n.queued)),
-              if (local?.downloaded ?? episode.downloaded)
-                Chip(label: Text(context.l10n.downloaded)),
-            ],
-          ),
-          if (local != null && local.audioUrl.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: () =>
-                  ref.read(playerControllerProvider).playEpisode(local),
-              icon: const Icon(Icons.play_arrow_rounded),
-              label: Text(
-                local.positionSeconds > 0
-                    ? context.l10n.resume
-                    : context.l10n.play,
-              ),
-            ),
-          ],
-          if (local != null) ...[
-            const SizedBox(height: 10),
-            _DownloadControls(episode: local, job: download),
-          ],
           if (description.isNotEmpty) ...[
-            const SizedBox(height: 26),
-            Text(
-              context.l10n.showNotes,
-              style: Theme.of(context).textTheme.titleLarge,
+            SectionHeading(context.l10n.showNotes),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+              child: LinkifiedText(description),
             ),
-            const SizedBox(height: 9),
-            LinkifiedText(description),
           ],
           if (chapters.isNotEmpty) ...[
-            const SizedBox(height: 26),
-            Text(
-              context.l10n.chapters(chapters.length),
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 7),
+            SectionHeading(context.l10n.chapters(chapters.length)),
             ...chapters.map(
-              (chapter) => ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.bookmark_outline_rounded),
-                title: Text(chapter.$2),
-                subtitle: Text(_duration(chapter.$1.round())),
+              (chapter) => InkWell(
                 onTap: local == null
                     ? null
                     : () async {
@@ -614,6 +661,33 @@ class EpisodeDetailScreen extends ConsumerWidget {
                             .read(playerControllerProvider)
                             .seek(Duration(seconds: chapter.$1.round()));
                       },
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 20),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  decoration: BoxDecoration(
+                    border: Border(bottom: BorderSide(color: tokens.rule)),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: 72,
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 3),
+                          child: Text(
+                            _duration(chapter.$1.round()).isEmpty
+                                ? '0:00'
+                                : _duration(chapter.$1.round()),
+                            style: tokens.mono(size: 12),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(chapter.$2, style: textTheme.titleMedium),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ],
@@ -691,7 +765,8 @@ class _DownloadControls extends ConsumerWidget {
       ),
     };
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         OutlinedButton.icon(
           onPressed: () async {
@@ -706,11 +781,14 @@ class _DownloadControls extends ConsumerWidget {
             }
           },
           icon: Icon(icon),
-          label: Text(label),
+          label: Text(label.toUpperCase()),
         ),
         if (job != null && state != DownloadState.completed) ...[
           const SizedBox(height: 7),
-          LinearProgressIndicator(value: job!.progress),
+          SizedBox(
+            width: 160,
+            child: LinearProgressIndicator(value: job!.progress),
+          ),
           if (job!.error != null) ...[
             const SizedBox(height: 6),
             Text(
@@ -719,13 +797,10 @@ class _DownloadControls extends ConsumerWidget {
             ),
           ],
           const SizedBox(height: 4),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: () =>
-                  ref.read(downloadManagerProvider).cancel(episode.id),
-              child: Text(context.l10n.cancel),
-            ),
+          TextButton(
+            onPressed: () =>
+                ref.read(downloadManagerProvider).cancel(episode.id),
+            child: Text(context.l10n.cancel.toUpperCase()),
           ),
         ],
       ],
@@ -740,10 +815,7 @@ class _Notice extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(12),
-    ),
+    color: Theme.of(context).colorScheme.surfaceContainerHighest,
     child: Row(
       children: [
         const Icon(Icons.cloud_off_outlined, size: 19),
