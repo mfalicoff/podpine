@@ -51,7 +51,14 @@ class Artwork extends StatelessWidget {
         imageProvider ?? (safeUrl.isEmpty ? null : ArtworkImage(safeUrl));
     final cachedSource = source == null
         ? null
-        : ResizeImage.resizeIfNeeded(cacheDimension, cacheDimension, source);
+        // `fit` keeps the aspect ratio; the default (`exact`) squashed
+        // non-square art into a square before BoxFit.cover cropped it.
+        : ResizeImage(
+            source,
+            width: cacheDimension,
+            height: cacheDimension,
+            policy: ResizeImagePolicy.fit,
+          );
     final placeholder = TypesetCover(id: id, title: title, size: size);
     return ExcludeSemantics(
       child: SizedBox(

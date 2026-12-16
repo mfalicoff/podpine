@@ -64,7 +64,7 @@ class _NowPlaying extends ConsumerWidget {
             style: tokens.mono(
               size: 12,
               weight: FontWeight.w600,
-              color: active ? tokens.signal : tokens.ink,
+              color: active ? tokens.signalText : tokens.ink,
             ),
           ),
           const SizedBox(height: 10),

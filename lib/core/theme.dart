@@ -303,6 +303,7 @@ class PodpineTokens extends ThemeExtension<PodpineTokens> {
     required this.paper,
     required this.ink,
     required this.signal,
+    required this.signalText,
     required this.onSignal,
     required this.graphite,
     required this.dim,
@@ -320,6 +321,7 @@ class PodpineTokens extends ThemeExtension<PodpineTokens> {
     paper: Color(0xFFFAFAF7),
     ink: Color(0xFF111111),
     signal: Color(0xFFFF4F1A),
+    signalText: Color(0xFFC2380A),
     onSignal: Color(0xFF111111),
     graphite: Color(0xFF55554F),
     dim: Color(0xFF8C8C85),
@@ -337,6 +339,7 @@ class PodpineTokens extends ThemeExtension<PodpineTokens> {
     paper: Color(0xFF111111),
     ink: Color(0xFFF2F1EC),
     signal: Color(0xFFFF5A28),
+    signalText: Color(0xFFFF5A28),
     onSignal: Color(0xFF111111),
     graphite: Color(0xFFABABA3),
     dim: Color(0xFF75756F),
@@ -359,6 +362,10 @@ class PodpineTokens extends ThemeExtension<PodpineTokens> {
 
   /// Playback and new-episode counts only.
   final Color signal;
+
+  /// Signal for text on paper. Light paper needs a deeper orange to pass
+  /// 4.5:1 (signal itself is about 2.9:1); dark paper takes signal as is.
+  final Color signalText;
   final Color onSignal;
 
   /// Metadata text (passes 4.5:1 on paper).

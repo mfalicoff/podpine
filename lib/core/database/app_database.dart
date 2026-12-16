@@ -668,9 +668,14 @@ class AppDatabase extends _$AppDatabase {
             ..orderBy([(episode) => OrderingTerm.desc(episode.publishedAt)]))
           .get();
 
-  Future<DiscoveryCacheRecord?> discoveryCache(String feedUrl) => (select(
-    discoveryCacheRows,
-  )..where((row) => row.feedUrl.equals(feedUrl))).getSingleOrNull();
+  /// Cached Find results by feed URL. A podcast without one (some server
+  /// rows) is never cached: an empty key would mix podcasts up.
+  Future<DiscoveryCacheRecord?> discoveryCache(String feedUrl) async {
+    if (feedUrl.trim().isEmpty) return null;
+    return (select(
+      discoveryCacheRows,
+    )..where((row) => row.feedUrl.equals(feedUrl))).getSingleOrNull();
+  }
 
   Future<List<DiscoveryCacheRecord>> searchDiscoveryCache(String query) {
     final pattern = '%${query.trim().toLowerCase()}%';
@@ -690,6 +695,7 @@ class AppDatabase extends _$AppDatabase {
     required String podcastJson,
     String? episodesJson,
   }) async {
+    if (feedUrl.trim().isEmpty) return;
     final existing = await discoveryCache(feedUrl);
     await into(discoveryCacheRows).insertOnConflictUpdate(
       DiscoveryCacheRowsCompanion.insert(
@@ -1113,6 +1119,9 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
+  /// On the first sync, episodes older than this skip the Inbox.
+  static const firstSyncInboxWindow = Duration(days: 7);
+
   Future<void> replaceRemoteSnapshot({
     required List<PodcastRowsCompanion> podcasts,
     required List<EpisodeRowsCompanion> episodes,
@@ -1187,12 +1196,24 @@ class AppDatabase extends _$AppDatabase {
             .write(const EpisodeRowsCompanion(downloaded: Value(true)));
       }
       final discoveredAt = DateTime.now().toUtc();
+      // The first sync brings up to a month of every subscription. Only the
+      // last week reaches the Inbox; older episodes are filed as already
+      // seen, so they don't arrive later either. They stay in the library.
+      final firstSync = knownInboxEpisodeIds.isEmpty;
+      final inboxCutoff = discoveredAt.subtract(firstSyncInboxWindow);
       final newInboxRows = episodes
           .where((episode) => !knownInboxEpisodeIds.contains(episode.id.value))
           .map(
             (episode) => InboxRowsCompanion.insert(
               episodeId: Value(episode.id.value),
               discoveredAt: discoveredAt,
+              removedAt:
+                  firstSync &&
+                      (!episode.positionSeconds.present ||
+                          episode.positionSeconds.value == 0) &&
+                      episode.publishedAt.value.isBefore(inboxCutoff)
+                  ? Value(discoveredAt)
+                  : const Value.absent(),
             ),
           )
           .toList();

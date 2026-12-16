@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -76,15 +77,18 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
           ),
-          SectionHeading(l10n.developer),
-          _Row(
-            label: l10n.backgroundSyncStatus,
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const BackgroundSyncStatusScreen(),
+          // Diagnostics for development builds only.
+          if (kDebugMode) ...[
+            SectionHeading(l10n.developer),
+            _Row(
+              label: l10n.backgroundSyncStatus,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const BackgroundSyncStatusScreen(),
+                ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );

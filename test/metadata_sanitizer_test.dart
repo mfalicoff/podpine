@@ -38,4 +38,13 @@ void main() {
       'unsafe destination',
     );
   });
+
+  test('entities decode once, including common named ones', () {
+    expect(
+      MetadataSanitizer.plainText(
+        'It&rsquo;s &ldquo;live&rdquo; &mdash; caf&eacute; &amp;lt;b&amp;gt; &#8230; &#x2014; &unknown;',
+      ),
+      'It\u2019s \u201Clive\u201D \u2014 caf\u00E9 &lt;b&gt; \u2026 \u2014 &unknown;',
+    );
+  });
 }

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/database/app_database.dart';
 import '../../core/sync/background_sync.dart';
+import '../../core/theme.dart';
 import '../../providers.dart';
 
 class BackgroundSyncStatusScreen extends ConsumerStatefulWidget {
@@ -174,11 +175,14 @@ class _BackgroundSyncStatusScreenState
                   label: const Text('Run foreground refresh'),
                 ),
                 const SizedBox(height: 12),
-                const Text(
+                Text(
                   'Background execution is opportunistic. Android and iOS may '
                   'delay or skip a run; foreground refresh is always the '
                   'correctness fallback.',
-                  style: TextStyle(color: Colors.black54, height: 1.4),
+                  style: TextStyle(
+                    color: PodpineTokens.of(context).graphite,
+                    height: 1.4,
+                  ),
                 ),
               ],
             ),

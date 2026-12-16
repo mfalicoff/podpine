@@ -338,11 +338,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   onTap: () => Navigator.pop(context, folder.id),
                 ),
               if (folders.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 8, 16, 12),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                   child: Text(
                     'Create folders from Customize library first.',
-                    style: TextStyle(color: Colors.black54),
+                    style: TextStyle(color: PodpineTokens.of(context).graphite),
                   ),
                 ),
             ],
@@ -619,11 +619,11 @@ class _LibrarySettingsSheet extends ConsumerWidget {
               ],
             ),
             if (folders.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 18),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 18),
                 child: Text(
                   'Create a folder, then use the folder button on a podcast to move it.',
-                  style: TextStyle(color: Colors.black54),
+                  style: TextStyle(color: PodpineTokens.of(context).graphite),
                 ),
               )
             else

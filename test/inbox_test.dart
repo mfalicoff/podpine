@@ -7,6 +7,40 @@ import 'package:podpine/core/database/app_database.dart';
 import 'package:podpine/features/inbox/inbox_models.dart';
 
 void main() {
+  final today = DateTime.now().toUtc();
+  final yesterday = today.subtract(const Duration(days: 1));
+
+  test('the first sync files episodes older than a week as seen', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    await database.replaceRemoteSnapshot(
+      podcasts: [_podcast()],
+      episodes: [
+        _episode(1, publishedAt: today.subtract(const Duration(days: 20))),
+        _episode(2, publishedAt: yesterday),
+      ],
+      queue: const [],
+    );
+
+    expect((await database.watchInbox().first).map((e) => e.id), [2]);
+    expect(await database.watchRecentEpisodes().first, hasLength(2));
+
+    // Later syncs bring new episodes whatever their date.
+    await database.replaceRemoteSnapshot(
+      podcasts: [_podcast()],
+      episodes: [
+        _episode(1, publishedAt: today.subtract(const Duration(days: 20))),
+        _episode(2, publishedAt: yesterday),
+        _episode(3, publishedAt: today.subtract(const Duration(days: 10))),
+      ],
+      queue: const [],
+    );
+    expect(
+      (await database.watchInbox().first).map((e) => e.id),
+      unorderedEquals([2, 3]),
+    );
+  });
+
   test(
     'Inbox discovery, tombstones, and preferences persist across restarts',
     () async {
@@ -17,7 +51,12 @@ void main() {
       var database = AppDatabase(NativeDatabase(file));
       await database.replaceRemoteSnapshot(
         podcasts: [_podcast()],
-        episodes: [_episode(1, publishedAt: DateTime.utc(2026, 8, 10))],
+        episodes: [
+          _episode(
+            1,
+            publishedAt: yesterday.subtract(const Duration(hours: 1)),
+          ),
+        ],
         queue: const [],
       );
 
@@ -34,8 +73,11 @@ void main() {
       await database.replaceRemoteSnapshot(
         podcasts: [_podcast()],
         episodes: [
-          _episode(1, publishedAt: DateTime.utc(2026, 8, 10)),
-          _episode(2, publishedAt: DateTime.utc(2026, 8, 11)),
+          _episode(
+            1,
+            publishedAt: yesterday.subtract(const Duration(hours: 1)),
+          ),
+          _episode(2, publishedAt: yesterday),
         ],
         queue: const [],
       );

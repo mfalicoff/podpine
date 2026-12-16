@@ -128,6 +128,9 @@ class _PodcastDetailScreenState extends ConsumerState<PodcastDetailScreen> {
           : await app.subscribe(bundle.podcast);
       final updated = await app.cachedPodcastDetails(bundle.podcast);
       if (mounted) setState(() => _bundle = updated);
+      // Newly subscribed: swap the feed's preview episodes (temporary ids,
+      // not playable from the library) for the server's own.
+      if (!bundle.subscribed && mounted) await _refresh();
     } catch (exception) {
       if (mounted) {
         ScaffoldMessenger.of(
@@ -143,20 +146,24 @@ class _PodcastDetailScreenState extends ConsumerState<PodcastDetailScreen> {
   Widget build(BuildContext context) {
     final bundle = _bundle;
     final podcast = bundle?.podcast ?? widget.podcast;
-    final localEpisodes =
-        bundle?.episodes
-            .map((episode) => bundle.localEpisodes[episode.id])
-            .whereType<EpisodeRecord>()
-            .toList(growable: false) ??
-        const <EpisodeRecord>[];
+    // The bundle is a snapshot; played, queued and progress changes made
+    // anywhere else arrive through the database.
+    final live = <int, EpisodeRecord>{
+      for (final episode
+          in ref.watch(episodesProvider).valueOrNull ?? const <EpisodeRecord>[])
+        if (episode.podcastId == podcast.id) episode.id: episode,
+    };
+    EpisodeRecord? localFor(int id) => live[id] ?? bundle?.localEpisodes[id];
     final visibleEpisodes =
         bundle?.episodes
-            .where(
-              (episode) =>
-                  _filter.matches(episode, bundle.localEpisodes[episode.id]),
-            )
+            .where((episode) => _filter.matches(episode, localFor(episode.id)))
             .toList(growable: false) ??
         const <RemoteEpisode>[];
+    // Selection, and Select all, cover the episodes the filter shows.
+    final localEpisodes = visibleEpisodes
+        .map((episode) => localFor(episode.id))
+        .whereType<EpisodeRecord>()
+        .toList(growable: false);
     _selection.retain(localEpisodes.map((episode) => episode.id));
     return Scaffold(
       appBar: AppBar(
@@ -311,16 +318,15 @@ class _PodcastDetailScreenState extends ConsumerState<PodcastDetailScreen> {
                     ...visibleEpisodes.map(
                       (episode) => _EpisodeCard(
                         episode: episode,
-                        local: bundle.localEpisodes[episode.id],
+                        local: localFor(episode.id),
                         selectionMode:
-                            _selection.isActive &&
-                            bundle.localEpisodes[episode.id] != null,
+                            _selection.isActive && localFor(episode.id) != null,
                         selected: _selection.contains(episode.id),
-                        onLongPress: bundle.localEpisodes[episode.id] == null
+                        onLongPress: localFor(episode.id) == null
                             ? null
                             : () =>
                                   setState(() => _selection.start(episode.id)),
-                        onSelected: bundle.localEpisodes[episode.id] == null
+                        onSelected: localFor(episode.id) == null
                             ? null
                             : () =>
                                   setState(() => _selection.toggle(episode.id)),
@@ -574,7 +580,14 @@ class EpisodeDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final local = localEpisode;
+    // Follow the stored row, so Resume, chapters and progress stay current.
+    final local =
+        ref
+            .watch(episodesProvider)
+            .valueOrNull
+            ?.where((stored) => stored.id == episode.id)
+            .firstOrNull ??
+        localEpisode;
     final jobs = ref.watch(downloadJobsProvider).valueOrNull ?? const [];
     DownloadJobRecord? download;
     for (final job in jobs) {

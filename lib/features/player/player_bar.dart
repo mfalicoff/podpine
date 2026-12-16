@@ -272,7 +272,7 @@ class _FullPlayer extends ConsumerWidget {
               style: tokens.mono(
                 size: 12,
                 weight: FontWeight.w600,
-                color: player.isPlaying ? tokens.signal : tokens.ink,
+                color: player.isPlaying ? tokens.signalText : tokens.ink,
               ),
             ),
             const SizedBox(height: 10),
@@ -625,7 +625,7 @@ class _FullPlayer extends ConsumerWidget {
             ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
               selected: chapter.start == player.currentChapter?.start,
-              selectedColor: PodpineTokens.of(context).signal,
+              selectedColor: PodpineTokens.of(context).signalText,
               leading: SizedBox(
                 // Wide enough for "1:23:45", so every title lines up.
                 width: 52 * MediaQuery.textScalerOf(context).scale(1),
@@ -633,7 +633,7 @@ class _FullPlayer extends ConsumerWidget {
                   _time(chapter.start),
                   style: PodpineTokens.of(context).mono(
                     color: chapter.start == player.currentChapter?.start
-                        ? PodpineTokens.of(context).signal
+                        ? PodpineTokens.of(context).signalText
                         : null,
                   ),
                 ),
@@ -771,7 +771,7 @@ class _SeekBarState extends State<_SeekBar> {
                 clockTime(shown),
                 style: tokens.mono(
                   size: held ? 14 : 12,
-                  color: held ? tokens.signal : null,
+                  color: held ? tokens.signalText : null,
                 ),
               ),
               Text(

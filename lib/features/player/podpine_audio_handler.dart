@@ -431,7 +431,12 @@ class PodpineAudioHandler extends BaseAudioHandler with SeekHandler {
   /// loaded, its real length replaces it, for the seek bar here and on the
   /// lock screen.
   void _onDuration(Duration? duration) {
-    final index = _player.currentIndex;
+    // The index and duration of one playback event belong together;
+    // `currentIndex` can already name the next item while the duration
+    // still describes the previous one, which wrote it to the wrong episode.
+    final event = _player.playbackEvent;
+    if (event.duration != duration) return;
+    final index = event.currentIndex;
     final items = queue.value;
     if (duration == null ||
         duration <= Duration.zero ||
