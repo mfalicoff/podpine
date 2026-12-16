@@ -188,6 +188,47 @@ void main() {
       expect(payload['order'], isA<List<dynamic>>());
     }
   });
+
+  test(
+    'routine saves reach the server once a minute; a pause at once',
+    () async {
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      await _seed(database);
+      final backend = _QueueBackend([1, 2]);
+      final controller =
+          AppController(database, const CredentialStore(FlutterSecureStorage()))
+            ..backend = backend
+            ..userId = 7;
+      final episode = _episode(1);
+
+      await controller.recordPosition(
+        episode,
+        const Duration(seconds: 15),
+        periodic: true,
+      );
+      await controller.positionSendsSettled;
+      await controller.recordPosition(
+        episode,
+        const Duration(seconds: 30),
+        periodic: true,
+      );
+      await controller.positionSendsSettled;
+
+      expect(backend.calls, ['position:1@15']);
+      final waiting = await database.pendingMutations();
+      expect(waiting.single.type, 'position');
+      expect(jsonDecode(waiting.single.payload)['seconds'], 30);
+      expect((await database.episodeById(1))!.positionSeconds, 30);
+
+      // Pausing sends straight away and clears the waiting save.
+      await controller.recordPosition(episode, const Duration(seconds: 31));
+      await controller.positionSendsSettled;
+
+      expect(backend.calls, ['position:1@15', 'position:1@31']);
+      expect(await database.pendingMutations(), isEmpty);
+    },
+  );
 }
 
 Future<void> _seed(AppDatabase database) async {
@@ -286,7 +327,9 @@ class _QueueBackend implements PodcastBackend, QueueControlBackend {
     int userId,
     int episodeId,
     Duration position,
-  ) async {}
+  ) async {
+    calls.add('position:$episodeId@${position.inSeconds}');
+  }
 
   @override
   Future<void> markCompleted(int userId, int episodeId, bool completed) async {}

@@ -993,6 +993,68 @@ void main() {
       'Topic',
     ]);
   });
+
+  test('the ticker runs only while it has something to do', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    final handler = _RecordingAudioHandler();
+    final episode = _episode(1, title: 'Ticking');
+    await database.into(database.podcastRows).insert(_podcast);
+    await database.into(database.episodeRows).insert(episode);
+    final routine = <int>[];
+    final controller = PlayerController(
+      database,
+      handler,
+      (_, _) async {},
+      (_, _) async {},
+      recordProgress: (_, position) async => routine.add(position.inSeconds),
+    );
+    addTearDown(() {
+      controller.dispose();
+      return database.close();
+    });
+    await controller.ready;
+    expect(controller.tickInterval, isNull);
+
+    await controller.playEpisode(episode);
+    handler.playbackState.add(
+      PlaybackState(
+        processingState: AudioProcessingState.ready,
+        playing: true,
+        updatePosition: const Duration(seconds: 20),
+      ),
+    );
+    await pumpEventQueue();
+    expect(controller.tickInterval, const Duration(seconds: 1));
+
+    // In the background only the position saves need it.
+    controller.didChangeAppLifecycleState(AppLifecycleState.paused);
+    expect(controller.tickInterval, PlayerController.persistInterval);
+    handler.playbackState.add(
+      PlaybackState(
+        processingState: AudioProcessingState.ready,
+        playing: true,
+        updatePosition: const Duration(seconds: 35),
+      ),
+    );
+    await pumpEventQueue();
+    controller.tickForTest();
+    await pumpEventQueue();
+    expect(routine, [35]);
+
+    handler.playbackState.add(
+      PlaybackState(
+        processingState: AudioProcessingState.ready,
+        updatePosition: const Duration(seconds: 25),
+      ),
+    );
+    await pumpEventQueue();
+    expect(controller.tickInterval, isNull);
+
+    // A sleep timer counts down on screen even while paused.
+    controller.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await controller.setSleepTimer(const Duration(minutes: 5));
+    expect(controller.tickInterval, const Duration(seconds: 1));
+  });
 }
 
 const _podcast = PodcastRecord(

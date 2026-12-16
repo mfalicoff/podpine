@@ -538,6 +538,7 @@ class AppController extends ChangeNotifier {
     EpisodeRecord episode,
     Duration position, {
     bool userInitiatedSeek = false,
+    bool periodic = false,
   }) async {
     if (kDebugMode) {
       debugPrint(
@@ -568,6 +569,19 @@ class AppController extends ChangeNotifier {
       mediaIdentity: event.mediaIdentity,
     );
     if (backend != null && userId != null && episode.id > 0) {
+      final now = DateTime.now();
+      final lastSent = _lastPositionSendAt[episode.id];
+      if (periodic &&
+          !userInitiatedSeek &&
+          lastSent != null &&
+          now.difference(lastSent) < positionUploadInterval) {
+        // A routine save during playback. Sending each one kept the radio
+        // awake the whole time an episode played; it waits in the outbox
+        // instead, and the next send replaces it.
+        await _enqueueMutation('position', episode.id, event.toPayload());
+        return;
+      }
+      _lastPositionSendAt[episode.id] = now;
       // Saved locally above; the server copy follows without holding up
       // play, pause or a seek. Sends go one at a time, in order, so a slow
       // failure cannot queue an older position after a newer one landed.
@@ -585,6 +599,11 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> _positionSends = Future<void>.value();
+
+  /// How often routine saves during playback reach the server. Pauses,
+  /// seeks, episode changes and leaving the app still send at once.
+  static const positionUploadInterval = Duration(seconds: 60);
+  final Map<int, DateTime> _lastPositionSendAt = <int, DateTime>{};
 
   /// Completes when every position sent so far has reached the server or
   /// the outbox.

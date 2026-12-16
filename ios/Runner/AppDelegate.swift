@@ -14,7 +14,8 @@ import workmanager_apple
     WorkmanagerPlugin.registerLaunchHandlers()
     WorkmanagerPlugin.registerPeriodicTask(
       withIdentifier: "app.podpine.podpine.backgroundRefresh",
-      earliestBeginInSeconds: NSNumber(value: 15 * 60)
+      // Matches Android's 6-hour period; iOS treats it as a floor.
+      earliestBeginInSeconds: NSNumber(value: 6 * 60 * 60)
     )
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
@@ -34,6 +35,8 @@ import workmanager_apple
       if call.method == "isCharging" {
         UIDevice.current.isBatteryMonitoringEnabled = true
         let state = UIDevice.current.batteryState
+        // Left on, monitoring keeps posting battery notifications.
+        UIDevice.current.isBatteryMonitoringEnabled = false
         result(state == .charging || state == .full)
         return
       }

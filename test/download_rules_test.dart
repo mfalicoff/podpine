@@ -543,6 +543,35 @@ void main() {
       expect(requests, 1);
     });
   });
+
+  test('a saved playback position does not re-run the rules', () async {
+    await database.upsertEpisodes([_episode(11, DateTime.utc(2026, 8, 11))]);
+    await database.setDownloadPreferences(
+      const DownloadRuleSettings(
+        automatic: true,
+        storageFloorBytes: 0,
+      ).toGlobalCompanion(),
+    );
+    final network = _CountingNetworkProbe();
+    final manager = _manager(database, files, network: network);
+    addTearDown(manager.dispose);
+    await manager.initialize();
+    await _waitForState(database, 11, DownloadState.completed);
+    // Leaving zero is a rule input: a started episode is never pruned.
+    await database.setPosition(11, const Duration(seconds: 15));
+    await pumpEventQueue();
+    final before = network.checks;
+
+    await database.setPosition(11, const Duration(seconds: 30));
+    await database.setPosition(11, const Duration(seconds: 45));
+    await pumpEventQueue();
+    expect(network.checks, before);
+
+    // A new episode is a rule input.
+    await database.upsertEpisodes([_episode(12, DateTime.utc(2026, 8, 12))]);
+    await pumpEventQueue();
+    expect(network.checks, greaterThan(before));
+  });
 }
 
 DownloadManager _manager(
@@ -655,6 +684,16 @@ class _NetworkProbe implements DownloadNetworkProbe {
 
   @override
   Future<List<ConnectivityResult>> current() async => results;
+}
+
+class _CountingNetworkProbe implements DownloadNetworkProbe {
+  int checks = 0;
+
+  @override
+  Future<List<ConnectivityResult>> current() async {
+    checks++;
+    return const [ConnectivityResult.wifi];
+  }
 }
 
 class _ChargingProbe implements ChargingStateProbe {

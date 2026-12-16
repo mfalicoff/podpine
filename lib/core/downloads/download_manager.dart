@@ -58,6 +58,9 @@ class DownloadManager extends ChangeNotifier {
   static const maxAutomaticAttempts = 8;
   StreamSubscription<List<EpisodeRecord>>? _episodeSubscription;
   Timer? _policyTimer;
+
+  /// A hash of the episode fields the download rules read.
+  int? _ruleInputs;
   DateTime? _policyDeadline;
   Future<void>? _evaluationInFlight;
   bool _evaluationRequested = false;
@@ -159,9 +162,25 @@ class DownloadManager extends ChangeNotifier {
       );
     }
     await _sweepOrphans(known);
-    _episodeSubscription = database.watchAllEpisodes().listen(
-      (_) => unawaited(evaluateRules()),
-    );
+    _episodeSubscription = database.watchAllEpisodes().listen((episodes) {
+      // Episode rows change every 15 s while one plays, as its position is
+      // saved. Only the fields the rules read are worth a re-evaluation,
+      // which checks the network and the charger.
+      final signature = Object.hashAll([
+        for (final episode in episodes)
+          Object.hash(
+            episode.id,
+            episode.podcastId,
+            episode.completed,
+            episode.audioUrl,
+            episode.publishedAt,
+            episode.positionSeconds == 0,
+          ),
+      ]);
+      if (signature == _ruleInputs) return;
+      _ruleInputs = signature;
+      unawaited(evaluateRules());
+    });
     await evaluateRules();
     await refreshStorageSnapshot();
   }
@@ -597,13 +616,15 @@ class DownloadManager extends ChangeNotifier {
             break;
           }
         }
-        final bytes = Uint8List.fromList(chunk);
+        final bytes = chunk is Uint8List ? chunk : Uint8List.fromList(chunk);
         sink.add(bytes);
         downloaded += bytes.length;
         final now = DateTime.now();
-        if (downloaded - lastPersisted >= 256 * 1024 ||
-            now.difference(lastPersistedAt) >=
-                const Duration(milliseconds: 400)) {
+        // Progress is for the screen; a resume reads the file's length. On
+        // fast Wi-Fi a write per 256 KB was dozens a second, each one
+        // re-running every query that watches downloads.
+        if (downloaded != lastPersisted &&
+            now.difference(lastPersistedAt) >= const Duration(seconds: 1)) {
           await database.updateDownloadJob(
             episodeId,
             DownloadJobRowsCompanion(

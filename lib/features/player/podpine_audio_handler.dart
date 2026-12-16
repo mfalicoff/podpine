@@ -89,7 +89,19 @@ class PodpineAudioHandler extends BaseAudioHandler with SeekHandler {
     _errorSubscription = _player.errorStream.listen(_onPlayerError);
   }
 
-  final AudioPlayer _player = AudioPlayer();
+  // ExoPlayer's default keeps only 50 s buffered and tops it up in small
+  // pieces, so the radio never rests while streaming. Filling up to 10
+  // minutes, and refilling only once it drops under 3, lets it sleep for
+  // minutes at a time. ExoPlayer's byte cap (about 13 MB for audio) still
+  // bounds memory for high-bitrate feeds.
+  final AudioPlayer _player = AudioPlayer(
+    audioLoadConfiguration: const AudioLoadConfiguration(
+      androidLoadControl: AndroidLoadControl(
+        minBufferDuration: Duration(minutes: 3),
+        maxBufferDuration: Duration(minutes: 10),
+      ),
+    ),
+  );
   late final Future<void> _ready;
   StreamSubscription<PlaybackEvent>? _eventSubscription;
   StreamSubscription<int?>? _indexSubscription;

@@ -20,12 +20,15 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     Future<String> Function(EpisodeRecord episode)? chapterLoader,
     this.recordSeek,
     this.moveToFrontOfQueue,
+    this.recordProgress,
   }) : _loadChapters = chapterLoader {
     WidgetsBinding.instance.addObserver(this);
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
     _playbackSubscription = _handler.playbackState.listen(_onPlaybackState);
     _mediaItemSubscription = _handler.mediaItem.listen(_onMediaItem);
     _customEventSubscription = _handler.customEvent.listen(_onCustomEvent);
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+    _updateTicker();
     _settingsReady = _loadSettings().then((_) => _restoreLastPlayed());
   }
 
@@ -38,6 +41,11 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
   final Future<void> Function(EpisodeRecord episode, Duration position)?
   recordSeek;
 
+  /// Saves a routine position taken during playback. It can be sent to the
+  /// server less often than [_recordPosition]; defaults to it.
+  final Future<void> Function(EpisodeRecord episode, Duration position)?
+  recordProgress;
+
   /// Puts a queued episode at the top of Up next when it starts.
   final Future<void> Function(int episodeId)? moveToFrontOfQueue;
   final Future<String> Function(EpisodeRecord episode)? _loadChapters;
@@ -49,6 +57,9 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
   StreamSubscription<MediaItem?>? _mediaItemSubscription;
   StreamSubscription<dynamic>? _customEventSubscription;
   Timer? _timer;
+  Duration? _tickEvery;
+  bool _foreground = true;
+  bool _disposed = false;
   late final Future<void> _settingsReady;
   PlaybackState _playbackState = PlaybackState();
   List<int> _playbackQueueIds = const <int>[];
@@ -934,9 +945,9 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     final now = DateTime.now();
     if (isPlaying &&
         position > Duration.zero &&
-        now.difference(_lastPersistAt) >= persistInterval) {
+        now.difference(_lastPersistAt) >= persistInterval - _tickSlack) {
       _lastPersistAt = now;
-      unawaited(_persist());
+      unawaited(_persist(periodic: true));
     }
   }
 
@@ -961,7 +972,42 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     unawaited(_seekPlayer(target));
   }
 
-  Future<void> _persist() async {
+  /// Timers fire a little early or late; a background tick 15 s after the
+  /// last save must still count as 15 s.
+  static const _tickSlack = Duration(seconds: 1);
+
+  /// How often the ticker runs, or null to stop it. Each tick wakes the
+  /// CPU, so it runs once a second only while the screen can show it, every
+  /// [persistInterval] in the background while playing to keep saving the
+  /// position, and not at all otherwise.
+  Duration? get _wantedTick {
+    if (_disposed) return null;
+    final timing = isPlaying || sleepTimerEndsAt != null;
+    if (_demoPlayback || _foreground) {
+      return timing ? const Duration(seconds: 1) : null;
+    }
+    return isPlaying ? persistInterval : null;
+  }
+
+  void _updateTicker() {
+    final wanted = _wantedTick;
+    if (wanted == _tickEvery && (_timer?.isActive ?? wanted == null)) return;
+    _timer?.cancel();
+    _tickEvery = wanted;
+    _timer = wanted == null ? null : Timer.periodic(wanted, (_) => _tick());
+  }
+
+  /// How often the ticker runs now, for tests.
+  @visibleForTesting
+  Duration? get tickInterval => _timer == null ? null : _tickEvery;
+
+  @override
+  void notifyListeners() {
+    _updateTicker();
+    super.notifyListeners();
+  }
+
+  Future<void> _persist({bool periodic = false}) async {
     final episode = current;
     final pending = _pendingResume;
     if (pending != null && position < pending - _resumeTolerance) return;
@@ -971,7 +1017,10 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
       return;
     }
     _lastPersistedSecond = position.inSeconds;
-    await _recordPosition(episode, position);
+    final record = periodic
+        ? (recordProgress ?? _recordPosition)
+        : _recordPosition;
+    await record(episode, position);
   }
 
   Future<void> flushPosition() => _persist();
@@ -986,6 +1035,8 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    _updateTicker();
     switch (state) {
       case AppLifecycleState.inactive:
       case AppLifecycleState.paused:
@@ -1003,6 +1054,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void dispose() {
     unawaited(_persist());
+    _disposed = true;
     WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     unawaited(_playbackSubscription?.cancel());

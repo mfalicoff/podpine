@@ -69,12 +69,26 @@ stays on screen; the full player is pushed on the root navigator.
   before its media item) never move the current position.
 - Positions are saved every 15 s of playing, on pause, on switching and on
   backgrounding: locally first, then sent to the server in order, in the
-  background.
+  background. The routine 15 s saves reach the server at most once a minute
+  (`positionUploadInterval`); in between they wait in the outbox.
 - A position jump the app did not ask for (lock screen, headset, car) is
   saved as a seek.
 - An episode is finished only on a transition into `completed` within 30 s
   of a known end. Finishing removes it from Up next.
 - `playEpisode` never pauses; only `toggle` does.
+
+## Battery
+
+- The player ticker runs once a second only in the foreground while playing
+  or counting down a sleep timer, every 15 s in the background while
+  playing, and not at all otherwise.
+- Android buffers 3 to 10 minutes of a stream, so the radio rests between
+  refills.
+- Download rules re-run only when an episode field they read changes, not
+  on every position save. Transfer progress is written at most once a
+  second.
+- Background refresh runs about every 6 hours, on Android only with the
+  battery not low.
 
 ## Sync rules
 
