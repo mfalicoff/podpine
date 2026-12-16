@@ -9,6 +9,7 @@ import '../shared/artwork.dart';
 import '../shared/linkified_text.dart';
 import 'playback_options.dart';
 import 'player_controller.dart';
+import '../../core/theme.dart';
 
 class PlayerBar extends ConsumerWidget {
   const PlayerBar({super.key});
@@ -18,6 +19,7 @@ class PlayerBar extends ConsumerWidget {
     final player = ref.watch(playerControllerProvider);
     final episode = player.current;
     if (episode == null) return const SizedBox.shrink();
+    final tokens = PodpineTokens.of(context);
     final progress = player.duration.inMilliseconds == 0
         ? 0.0
         : player.position.inMilliseconds / player.duration.inMilliseconds;
@@ -27,7 +29,7 @@ class PlayerBar extends ConsumerWidget {
       explicitChildNodes: true,
       label: context.l10n.openPlayer(episode.title),
       child: Material(
-        color: Theme.of(context).navigationBarTheme.backgroundColor,
+        color: tokens.panel,
         child: InkWell(
           onTap: () => showModalBottomSheet<void>(
             context: context,
@@ -45,9 +47,8 @@ class PlayerBar extends ConsumerWidget {
               LinearProgressIndicator(
                 value: progress.clamp(0, 1),
                 minHeight: 2,
-                backgroundColor: Theme.of(
-                  context,
-                ).colorScheme.surfaceContainerHighest,
+                color: tokens.signal,
+                backgroundColor: tokens.panelRaised,
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
@@ -58,7 +59,6 @@ class PlayerBar extends ConsumerWidget {
                       title: episode.podcastTitle,
                       url: episode.artworkUrl,
                       size: 44,
-                      radius: 10,
                     ),
                     const SizedBox(width: 11),
                     Expanded(
@@ -69,19 +69,14 @@ class PlayerBar extends ConsumerWidget {
                             episode.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.titleMedium,
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(color: tokens.onPanel),
                           ),
                           Text(
-                            episode.podcastTitle,
+                            episode.podcastTitle.toUpperCase(),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontFamily: 'sans-serif',
-                              fontSize: 11,
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.onSurfaceVariant,
-                            ),
+                            style: tokens.mono(color: tokens.onPanelMuted),
                           ),
                         ],
                       ),
@@ -90,9 +85,10 @@ class PlayerBar extends ConsumerWidget {
                       order: 1,
                       label: context.l10n.skipBack,
                       child: IconButton(
+                        color: tokens.onPanel,
                         tooltip: context.l10n.skipBack,
-                        onPressed: () => player.skip(-15),
-                        icon: const Icon(Icons.replay_10_rounded),
+                        onPressed: () => player.skip(-skipBackSeconds),
+                        icon: const SkipIcon(seconds: skipBackSeconds),
                       ),
                     ),
                     _OrderedPlaybackControl(
@@ -101,16 +97,21 @@ class PlayerBar extends ConsumerWidget {
                           ? context.l10n.pause
                           : context.l10n.play,
                       child: IconButton.filled(
+                        style: IconButton.styleFrom(
+                          backgroundColor: tokens.signal,
+                          foregroundColor: tokens.onSignal,
+                        ),
                         tooltip: player.isPlaying
                             ? context.l10n.pause
                             : context.l10n.play,
                         onPressed: player.loading ? null : player.toggle,
                         icon: player.loading
-                            ? const SizedBox(
+                            ? SizedBox(
                                 width: 20,
                                 height: 20,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
+                                  color: tokens.onSignal,
                                 ),
                               )
                             : Icon(
@@ -124,9 +125,13 @@ class PlayerBar extends ConsumerWidget {
                       order: 3,
                       label: context.l10n.skipForward,
                       child: IconButton(
+                        color: tokens.onPanel,
                         tooltip: context.l10n.skipForward,
-                        onPressed: () => player.skip(30),
-                        icon: const Icon(Icons.forward_30_rounded),
+                        onPressed: () => player.skip(skipForwardSeconds),
+                        icon: const SkipIcon(
+                          seconds: skipForwardSeconds,
+                          forward: true,
+                        ),
                       ),
                     ),
                   ],
@@ -234,7 +239,6 @@ class _FullPlayer extends ConsumerWidget {
               title: episode.podcastTitle,
               url: episode.artworkUrl,
               size: (MediaQuery.sizeOf(context).width - 56).clamp(120, 230),
-              radius: 28,
             ),
             const SizedBox(height: 24),
             Text(
@@ -246,7 +250,7 @@ class _FullPlayer extends ConsumerWidget {
             Text(
               episode.podcastTitle,
               style: TextStyle(
-                fontFamily: 'sans-serif',
+                fontFamily: PodpineTheme.monoFamily,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
@@ -255,7 +259,7 @@ class _FullPlayer extends ConsumerWidget {
               Text(
                 chapter.title,
                 style: TextStyle(
-                  fontFamily: 'sans-serif',
+                  fontFamily: PodpineTheme.monoFamily,
                   color: Theme.of(context).colorScheme.primary,
                   fontWeight: FontWeight.w600,
                 ),
@@ -309,7 +313,7 @@ class _FullPlayer extends ConsumerWidget {
                   Text(
                     _time(player.position),
                     style: TextStyle(
-                      fontFamily: 'sans-serif',
+                      fontFamily: PodpineTheme.monoFamily,
                       fontSize: 11,
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
@@ -317,7 +321,7 @@ class _FullPlayer extends ConsumerWidget {
                   Text(
                     '-${_time(player.duration - player.position)}',
                     style: TextStyle(
-                      fontFamily: 'sans-serif',
+                      fontFamily: PodpineTheme.monoFamily,
                       fontSize: 11,
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
@@ -332,10 +336,14 @@ class _FullPlayer extends ConsumerWidget {
                 IconButton(
                   tooltip: context.l10n.skipBack,
                   iconSize: 32,
-                  onPressed: () => player.skip(-15),
-                  icon: const Icon(Icons.replay_10_rounded),
+                  onPressed: () => player.skip(-skipBackSeconds),
+                  icon: const SkipIcon(seconds: skipBackSeconds),
                 ),
                 IconButton.filled(
+                  style: IconButton.styleFrom(
+                    backgroundColor: PodpineTokens.of(context).signal,
+                    foregroundColor: PodpineTokens.of(context).onSignal,
+                  ),
                   tooltip: player.isPlaying
                       ? context.l10n.pause
                       : context.l10n.play,
@@ -351,8 +359,11 @@ class _FullPlayer extends ConsumerWidget {
                 IconButton(
                   tooltip: context.l10n.skipForward,
                   iconSize: 32,
-                  onPressed: () => player.skip(30),
-                  icon: const Icon(Icons.forward_30_rounded),
+                  onPressed: () => player.skip(skipForwardSeconds),
+                  icon: const SkipIcon(
+                    seconds: skipForwardSeconds,
+                    forward: true,
+                  ),
                 ),
               ],
             ),
@@ -653,4 +664,51 @@ class _SettingChip extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// Matches the lock-screen intervals set in `PodpineAudioHandler`.
+const skipBackSeconds = 15;
+const skipForwardSeconds = 30;
+
+/// Material ships only 5/10/30-second replay glyphs, so the interval is drawn
+/// over the plain arrow to keep the icon truthful about what the button does.
+class SkipIcon extends StatelessWidget {
+  const SkipIcon({super.key, required this.seconds, this.forward = false});
+
+  final int seconds;
+  final bool forward;
+
+  @override
+  Widget build(BuildContext context) {
+    final iconTheme = IconTheme.of(context);
+    final size = iconTheme.size ?? 24;
+    return ExcludeSemantics(
+      child: SizedBox.square(
+        dimension: size,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Transform.flip(
+              flipX: forward,
+              child: const Icon(Icons.replay_rounded),
+            ),
+            Padding(
+              padding: EdgeInsets.only(top: size * .14),
+              child: Text(
+                '$seconds',
+                textScaler: TextScaler.noScaling,
+                style: TextStyle(
+                  fontFamily: PodpineTheme.monoFamily,
+                  fontSize: size * .3,
+                  fontWeight: FontWeight.w800,
+                  height: 1,
+                  color: iconTheme.color,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

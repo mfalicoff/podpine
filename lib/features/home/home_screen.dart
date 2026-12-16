@@ -1,14 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../app_controller.dart';
-import '../../core/backend/podcast_backend.dart';
 import '../../core/database/app_database.dart';
 import '../../core/l10n.dart';
-import '../../core/theme.dart';
 import '../../providers.dart';
-import '../details/podcast_detail_screen.dart';
-import '../developer/background_sync_status_screen.dart';
 import '../shared/artwork.dart';
 import '../shared/episode_tile.dart';
 import '../shared/multi_select.dart';
@@ -33,7 +28,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         onRefresh: () => app.refresh(),
         child: CustomScrollView(
           slivers: [
-            SliverToBoxAdapter(child: _Header(app: app)),
             ...episodes.when(
               data: (items) => _content(context, ref, items),
               loading: () => [
@@ -74,18 +68,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
       ];
     }
-    final inProgress = episodes
-        .where((e) => !e.completed && e.positionSeconds > 0)
-        .firstOrNull;
     final filtered = episodes.where(_filter.matches).toList();
     _selection.retain(filtered.map((episode) => episode.id));
     return [
-      if (inProgress != null) ...[
-        SliverToBoxAdapter(
-          child: SectionHeading(context.l10n.continueListening),
-        ),
-        SliverToBoxAdapter(child: _ContinueCard(episode: inProgress)),
-      ],
       SliverToBoxAdapter(
         child: SectionHeading(
           context.l10n.allEpisodes,
@@ -224,237 +209,4 @@ enum _EpisodeFilter {
     _EpisodeFilter.downloaded => episode.downloaded,
     _EpisodeFilter.queued => episode.queued,
   };
-}
-
-class _Header extends ConsumerWidget {
-  const _Header({required this.app});
-  final AppController app;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 18, 14, 0),
-    child: Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                context.l10n.appName.toUpperCase(),
-                style: TextStyle(
-                  fontFamily: 'sans-serif',
-                  fontSize: 11,
-                  letterSpacing: 2,
-                  fontWeight: FontWeight.w900,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-              ),
-              const SizedBox(height: 5),
-              Text(
-                context.l10n.goodListening,
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
-              if (app.error != null) ...[
-                const SizedBox(height: 4),
-                Text(
-                  app.error!,
-                  style: TextStyle(
-                    fontFamily: 'sans-serif',
-                    fontSize: 11,
-                    color: Theme.of(context).colorScheme.error,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        PopupMenuButton<String>(
-          icon: const CircleAvatar(
-            backgroundColor: Color(0xFFDDE7E0),
-            child: Icon(Icons.person_outline_rounded, color: PodpineTheme.pine),
-          ),
-          onSelected: (value) {
-            if (value == 'background-sync') {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const BackgroundSyncStatusScreen(),
-                ),
-              );
-            } else if (value == 'disconnect') {
-              app.disconnect();
-            } else if (value == 'theme') {
-              _showThemeDialog(context, ref);
-            }
-          },
-          itemBuilder: (_) => [
-            PopupMenuItem(
-              enabled: false,
-              child: Text(app.serverUrl ?? 'Pinepods'),
-            ),
-            const PopupMenuDivider(),
-            PopupMenuItem(
-              value: 'theme',
-              child: ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.contrast_rounded),
-                title: Text(context.l10n.theme),
-              ),
-            ),
-            const PopupMenuDivider(),
-            PopupMenuItem(
-              value: 'background-sync',
-              child: ListTile(
-                contentPadding: const EdgeInsets.all(0),
-                leading: const Icon(Icons.developer_mode_rounded),
-                title: Text(context.l10n.backgroundSyncStatus),
-              ),
-            ),
-            const PopupMenuDivider(),
-            PopupMenuItem(
-              value: 'disconnect',
-              child: Text(
-                app.demoMode
-                    ? context.l10n.leaveDemo
-                    : context.l10n.disconnectServer,
-              ),
-            ),
-          ],
-        ),
-      ],
-    ),
-  );
-
-  Future<void> _showThemeDialog(BuildContext context, WidgetRef ref) async {
-    final preferences = ref.read(appPreferencesProvider);
-    final selected = await showDialog<ThemeMode>(
-      context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: Text(dialogContext.l10n.themeDialogTitle),
-        children: [
-          RadioGroup<ThemeMode>(
-            groupValue: preferences.themeMode,
-            onChanged: (value) => Navigator.pop(dialogContext, value),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final mode in ThemeMode.values)
-                  RadioListTile<ThemeMode>(
-                    value: mode,
-                    title: Text(switch (mode) {
-                      ThemeMode.system => dialogContext.l10n.themeSystem,
-                      ThemeMode.light => dialogContext.l10n.themeLight,
-                      ThemeMode.dark => dialogContext.l10n.themeDark,
-                    }),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-    if (selected != null) await preferences.setThemeMode(selected);
-  }
-}
-
-class _ContinueCard extends ConsumerWidget {
-  const _ContinueCard({required this.episode});
-  final EpisodeRecord episode;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final progress = episode.durationSeconds == 0
-        ? 0.0
-        : episode.positionSeconds / episode.durationSeconds;
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      color: PodpineTheme.pine,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => EpisodeDetailScreen(
-              episode: RemoteEpisode(
-                id: episode.id,
-                podcastId: episode.podcastId,
-                podcastTitle: episode.podcastTitle,
-                title: episode.title,
-                description: episode.description,
-                artworkUrl: episode.artworkUrl,
-                audioUrl: episode.audioUrl,
-                publishedAt: episode.publishedAt,
-                durationSeconds: episode.durationSeconds,
-                positionSeconds: episode.positionSeconds,
-                completed: episode.completed,
-                queued: episode.queued,
-                downloaded: episode.downloaded,
-                isYoutube: episode.isYoutube,
-                chaptersJson: episode.chaptersJson,
-              ),
-              localEpisode: episode,
-            ),
-          ),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Row(
-            children: [
-              Artwork(
-                id: episode.podcastId,
-                title: episode.podcastTitle,
-                url: episode.artworkUrl,
-                size: 86,
-                radius: 18,
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      episode.podcastTitle.toUpperCase(),
-                      maxLines: 1,
-                      style: const TextStyle(
-                        fontFamily: 'sans-serif',
-                        fontSize: 10,
-                        letterSpacing: 1,
-                        color: Colors.white60,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      episode.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(
-                        context,
-                      ).textTheme.titleMedium?.copyWith(color: Colors.white),
-                    ),
-                    const SizedBox(height: 12),
-                    LinearProgressIndicator(
-                      value: progress.clamp(0, 1),
-                      minHeight: 3,
-                      color: const Color(0xFFF3C969),
-                      backgroundColor: Colors.white24,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              IconButton.filled(
-                style: IconButton.styleFrom(
-                  backgroundColor: const Color(0xFFF3C969),
-                  foregroundColor: PodpineTheme.pine,
-                ),
-                onPressed: () =>
-                    ref.read(playerControllerProvider).playEpisode(episode),
-                tooltip: context.l10n.play,
-                icon: const Icon(Icons.play_arrow_rounded),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }

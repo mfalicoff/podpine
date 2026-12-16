@@ -96,6 +96,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 ),
                 const SizedBox(width: 8),
                 IconButton.filled(
+                  style: IconButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.primary,
+                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                  ),
                   tooltip: context.l10n.search,
                   onPressed: _loading ? null : _search,
                   icon: const Icon(Icons.arrow_forward_rounded),
@@ -107,6 +111,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
             child: DropdownButtonFormField<String>(
               initialValue: _provider,
+              isExpanded: true,
               decoration: InputDecoration(
                 labelText: context.l10n.searchProvider,
                 isDense: true,
@@ -146,20 +151,24 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   Widget _content() {
     if (_controller.text.trim().isEmpty && _results.isEmpty) {
-      return EmptyState(
-        icon: Icons.travel_explore_rounded,
-        title: context.l10n.findSomething,
-        body: context.l10n.searchBody,
+      return SingleChildScrollView(
+        child: EmptyState(
+          icon: Icons.travel_explore_rounded,
+          title: context.l10n.findSomething,
+          body: context.l10n.searchBody,
+        ),
       );
     }
     if (_loading && _results.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
     if (_results.isEmpty) {
-      return EmptyState(
-        icon: Icons.search_off_rounded,
-        title: context.l10n.noPodcastsFound,
-        body: context.l10n.tryDifferentSearch,
+      return SingleChildScrollView(
+        child: EmptyState(
+          icon: Icons.search_off_rounded,
+          title: context.l10n.noPodcastsFound,
+          body: context.l10n.tryDifferentSearch,
+        ),
       );
     }
     return ListView.builder(

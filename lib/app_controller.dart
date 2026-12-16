@@ -234,7 +234,7 @@ class AppController extends ChangeNotifier {
         cachedEpisodes = const [];
       }
     }
-    final localPodcast = await database.podcastByFeedUrl(seed.feedUrl);
+    final localPodcast = await _localPodcast(seed);
     if (localPodcast == null) {
       return PodcastDetailBundle(
         podcast: podcast,
@@ -258,7 +258,7 @@ class AppController extends ChangeNotifier {
     if (currentBackend == null || currentUserId == null) {
       return cachedPodcastDetails(seed);
     }
-    final localPodcast = await database.podcastByFeedUrl(seed.feedUrl);
+    final localPodcast = await _localPodcast(seed);
     final subscribed = localPodcast != null;
     final requestPodcast = localPodcast == null
         ? seed
@@ -308,6 +308,14 @@ class AppController extends ChangeNotifier {
     );
   }
 
+  /// Library podcasts without a feed URL can only be matched by local id.
+  Future<PodcastRecord?> _localPodcast(RemotePodcast podcast) async {
+    if (podcast.feedUrl.trim().isNotEmpty) {
+      return database.podcastByFeedUrl(podcast.feedUrl);
+    }
+    return database.podcastById(podcast.id);
+  }
+
   Future<bool> isSubscribed(String feedUrl) async =>
       await database.podcastByFeedUrl(feedUrl) != null;
 
@@ -341,7 +349,7 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> unsubscribe(RemotePodcast podcast) async {
-    final local = await database.podcastByFeedUrl(podcast.feedUrl);
+    final local = await _localPodcast(podcast);
     final saved = local == null
         ? podcast
         : _remotePodcast(local, fallback: podcast);

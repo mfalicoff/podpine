@@ -15,6 +15,7 @@ import 'package:podpine/core/theme.dart';
 import 'package:podpine/features/player/player_bar.dart';
 import 'package:podpine/features/player/player_controller.dart';
 import 'package:podpine/features/shared/linkified_text.dart';
+import 'package:podpine/features/search/search_screen.dart';
 import 'package:podpine/features/shell/app_shell.dart';
 import 'package:podpine/l10n/generated/app_localizations.dart';
 import 'package:podpine/providers.dart';
@@ -43,8 +44,8 @@ void main() {
   testWidgets('phone breakpoint has screenshot coverage', (tester) async {
     final cleanup = await _pumpShell(tester, const Size(360, 800));
 
-    expect(find.byType(NavigationBar), findsOneWidget);
-    expect(find.byType(NavigationRail), findsNothing);
+    expect(find.byType(SectionTabs), findsOneWidget);
+    expect(find.byType(BottomBar), findsOneWidget);
     await expectLater(
       find.byType(Scaffold).first,
       matchesGoldenFile('goldens/app_shell_phone.png'),
@@ -55,8 +56,11 @@ void main() {
   testWidgets('tablet breakpoint has screenshot coverage', (tester) async {
     final cleanup = await _pumpShell(tester, const Size(900, 1100));
 
-    expect(find.byType(NavigationRail), findsOneWidget);
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(SectionTabs), findsOneWidget);
+    expect(
+      tester.getSize(find.byType(IndexedStack).first).width,
+      AppShell.maxContentWidth,
+    );
     await expectLater(
       find.byType(Scaffold).first,
       matchesGoldenFile('goldens/app_shell_tablet.png'),
@@ -67,7 +71,10 @@ void main() {
   testWidgets('web breakpoint has screenshot coverage', (tester) async {
     final cleanup = await _pumpShell(tester, const Size(1440, 900));
 
-    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(
+      tester.getSize(find.byType(IndexedStack).first).width,
+      AppShell.maxContentWidth,
+    );
     await expectLater(
       find.byType(Scaffold).first,
       matchesGoldenFile('goldens/app_shell_web.png'),
@@ -86,14 +93,22 @@ void main() {
     expect(tester.takeException(), isNull);
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.digit4);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
     await tester.pump();
 
     expect(
-      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-      3,
+      tester.widget<SectionTabs>(find.byType(SectionTabs)).selectedIndex,
+      1,
     );
+    expect(tester.takeException(), isNull);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit4);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SearchScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
     await cleanup();
   });

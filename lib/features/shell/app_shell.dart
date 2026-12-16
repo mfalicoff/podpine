@@ -1,21 +1,27 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/l10n.dart';
+import '../../core/theme.dart';
 import '../../providers.dart';
-import '../home/home_screen.dart';
 import '../inbox/inbox_screen.dart';
 import '../library/library_screen.dart';
 import '../player/player_bar.dart';
-import '../queue/queue_screen.dart';
+import '../queue/up_next_screen.dart';
 import '../search/search_screen.dart';
+import '../settings/settings_screen.dart';
 
+/// Direction A shell: three typeset sections across the top, and a black
+/// bottom bar that holds playback, Find and Settings.
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
+
+  /// Content never grows wider than a comfortable reading column.
+  static const maxContentWidth = 760.0;
 
   @override
   ConsumerState<AppShell> createState() => _AppShellState();
@@ -25,13 +31,7 @@ class _AppShellState extends ConsumerState<AppShell>
     with WidgetsBindingObserver {
   int _index = 0;
 
-  static const _pages = [
-    HomeScreen(),
-    InboxScreen(),
-    LibraryScreen(),
-    QueueScreen(),
-    SearchScreen(),
-  ];
+  static const _pages = [UpNextScreen(), InboxScreen(), LibraryScreen()];
 
   @override
   void initState() {
@@ -61,163 +61,243 @@ class _AppShellState extends ConsumerState<AppShell>
   Widget build(BuildContext context) {
     final app = ref.watch(appControllerProvider);
     ref.watch(downloadManagerProvider);
-    final destinations = _destinations(context);
+    final tokens = PodpineTokens.of(context);
+    const digits = [
+      LogicalKeyboardKey.digit1,
+      LogicalKeyboardKey.digit2,
+      LogicalKeyboardKey.digit3,
+    ];
     return Scaffold(
       body: CallbackShortcuts(
         bindings: {
           for (var index = 0; index < _pages.length; index++)
-            SingleActivator(
-              <LogicalKeyboardKey>[
-                LogicalKeyboardKey.digit1,
-                LogicalKeyboardKey.digit2,
-                LogicalKeyboardKey.digit3,
-                LogicalKeyboardKey.digit4,
-                LogicalKeyboardKey.digit5,
-              ][index],
-              alt: true,
-            ): () =>
-                _select(index),
+            SingleActivator(digits[index], alt: true): () => _select(index),
+          const SingleActivator(LogicalKeyboardKey.digit4, alt: true): () =>
+              openFind(context),
         },
         child: Focus(
           autofocus: true,
           child: FocusTraversalGroup(
             policy: OrderedTraversalPolicy(),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final useRail = constraints.maxWidth >= 840;
-                if (!useRail) {
-                  return IndexedStack(index: _index, children: _pages);
-                }
-                return Row(
-                  children: [
-                    Semantics(
-                      container: true,
-                      label: context.l10n.navigationLabel,
-                      child: NavigationRail(
-                        selectedIndex: _index,
-                        onDestinationSelected: _select,
-                        labelType: NavigationRailLabelType.all,
-                        destinations: [
-                          for (final destination in destinations)
-                            NavigationRailDestination(
-                              icon: destination.icon,
-                              selectedIcon: destination.selectedIcon,
-                              label: Text(destination.label),
-                            ),
-                        ],
+            child: SafeArea(
+              bottom: false,
+              child: Column(
+                children: [
+                  _Column(
+                    alignment: Alignment.centerLeft,
+                    child: SectionTabs(
+                      selectedIndex: _index,
+                      onSelected: _select,
+                    ),
+                  ),
+                  if (app.busy)
+                    LinearProgressIndicator(minHeight: 2, color: tokens.signal)
+                  else
+                    const SizedBox(height: 2),
+                  if (app.error != null)
+                    _Column(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                        child: Text(
+                          app.error!,
+                          style: tokens.mono(color: tokens.danger),
+                        ),
                       ),
                     ),
-                    const VerticalDivider(width: 1),
-                    Expanded(
-                      child: Column(
-                        children: [
-                          Expanded(
-                            child: IndexedStack(
-                              index: _index,
-                              children: _pages,
-                            ),
-                          ),
-                          const PlayerBar(),
-                        ],
-                      ),
+                  Expanded(
+                    child: _Column(
+                      child: IndexedStack(index: _index, children: _pages),
                     ),
-                  ],
-                );
-              },
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       ),
-      bottomNavigationBar: MediaQuery.sizeOf(context).width >= 840
-          ? null
-          : Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const PlayerBar(),
-                Semantics(
-                  container: true,
-                  label: context.l10n.navigationLabel,
-                  child: NavigationBar(
-                    selectedIndex: _index,
-                    onDestinationSelected: _select,
-                    destinations: destinations,
-                  ),
-                ),
-              ],
-            ),
-      floatingActionButton: app.busy
-          ? const SizedBox(
-              width: 42,
-              height: 42,
-              child: FloatingActionButton(
-                onPressed: null,
-                child: Padding(
-                  padding: EdgeInsets.all(11),
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              ),
-            )
-          : null,
+      bottomNavigationBar: const BottomBar(),
     );
   }
 
   void _select(int value) {
     if (_index != value) setState(() => _index = value);
   }
-
-  List<NavigationDestination> _destinations(BuildContext context) {
-    final l10n = context.l10n;
-    Widget orderedIcon(int order, IconData icon) => Semantics(
-      sortKey: OrdinalSortKey(order.toDouble()),
-      excludeSemantics: true,
-      child: Icon(icon),
-    );
-
-    return [
-      NavigationDestination(
-        icon: orderedIcon(0, Icons.home_outlined),
-        selectedIcon: orderedIcon(0, Icons.home_rounded),
-        label: l10n.home,
-      ),
-      NavigationDestination(
-        icon: const _InboxIcon(),
-        selectedIcon: const _InboxIcon(selected: true),
-        label: l10n.inbox,
-      ),
-      NavigationDestination(
-        icon: orderedIcon(2, Icons.library_music_outlined),
-        selectedIcon: orderedIcon(2, Icons.library_music_rounded),
-        label: l10n.library,
-      ),
-      NavigationDestination(
-        icon: orderedIcon(3, Icons.queue_music_outlined),
-        selectedIcon: orderedIcon(3, Icons.queue_music_rounded),
-        label: l10n.queue,
-      ),
-      NavigationDestination(
-        icon: orderedIcon(4, Icons.search_rounded),
-        label: l10n.search,
-      ),
-    ];
-  }
 }
 
-class _InboxIcon extends ConsumerWidget {
-  const _InboxIcon({this.selected = false});
+/// Opens Discover, the only place to add podcasts.
+void openFind(BuildContext context) => Navigator.of(context).push(
+  MaterialPageRoute<void>(
+    builder: (_) => Scaffold(appBar: AppBar(), body: const SearchScreen()),
+  ),
+);
 
-  final bool selected;
+class _Column extends StatelessWidget {
+  const _Column({required this.child, this.alignment});
+  final Widget child;
+
+  /// Where a narrower child sits inside the column.
+  final AlignmentGeometry? alignment;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: AppShell.maxContentWidth),
+      child: alignment == null
+          ? child
+          : Align(alignment: alignment!, child: child),
+    ),
+  );
+}
+
+/// Up next / Inbox / Library, typeset as large words. The inactive ones
+/// fade back; Inbox carries its new-episode count in signal orange.
+class SectionTabs extends ConsumerWidget {
+  const SectionTabs({
+    super.key,
+    required this.selectedIndex,
+    required this.onSelected,
+  });
+
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final count = ref.watch(inboxUnreadCountProvider).valueOrNull ?? 0;
+    final l10n = context.l10n;
+    final tokens = PodpineTokens.of(context);
+    final unread = ref.watch(inboxUnreadCountProvider).valueOrNull ?? 0;
+    final labels = [l10n.upNext, l10n.inbox, l10n.library];
+    final style = Theme.of(context).textTheme.headlineMedium!;
     return Semantics(
-      sortKey: const OrdinalSortKey(1),
-      value: count > 0 ? '$count' : null,
-      excludeSemantics: true,
-      child: Badge(
-        isLabelVisible: count > 0,
-        label: Text(count > 99 ? '99+' : '$count'),
-        child: Icon(selected ? Icons.inbox_rounded : Icons.inbox_outlined),
+      container: true,
+      label: l10n.navigationLabel,
+      explicitChildNodes: true,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var index = 0; index < labels.length; index++)
+              Semantics(
+                sortKey: OrdinalSortKey(index.toDouble()),
+                button: true,
+                selected: index == selectedIndex,
+                label: labels[index],
+                value: index == 1 && unread > 0
+                    ? l10n.sectionNewCount(unread)
+                    : null,
+                excludeSemantics: true,
+                child: InkWell(
+                  onTap: () => onSelected(index),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            labels[index],
+                            style: style.copyWith(
+                              color: index == selectedIndex
+                                  ? tokens.ink
+                                  : tokens.dim,
+                            ),
+                          ),
+                          if (index == 1 && unread > 0)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 2, top: 1),
+                              child: Text(
+                                unread > 99 ? '99+' : '$unread',
+                                style: tokens.mono(
+                                  size: 12,
+                                  weight: FontWeight.w600,
+                                  color: tokens.signal,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The black bar: what is playing, then Find and the avatar for Settings.
+class BottomBar extends StatelessWidget {
+  const BottomBar({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = PodpineTokens.of(context);
+    final l10n = context.l10n;
+    return Material(
+      color: tokens.panel,
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const _Column(child: PlayerBar()),
+            _Column(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 4, 12, 6),
+                child: Row(
+                  children: [
+                    Semantics(
+                      sortKey: const OrdinalSortKey(3),
+                      child: TextButton.icon(
+                        onPressed: () => openFind(context),
+                        style: TextButton.styleFrom(
+                          foregroundColor: tokens.onPanel,
+                        ),
+                        icon: const Icon(Icons.search_rounded, size: 20),
+                        label: Text(
+                          l10n.find.toUpperCase(),
+                          semanticsLabel: l10n.findPodcasts,
+                          style: tokens.mono(
+                            size: 12,
+                            weight: FontWeight.w600,
+                            color: tokens.onPanel,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    Semantics(
+                      sortKey: const OrdinalSortKey(4),
+                      child: IconButton(
+                        tooltip: l10n.settings,
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const SettingsScreen(),
+                          ),
+                        ),
+                        icon: CircleAvatar(
+                          radius: 15,
+                          backgroundColor: tokens.panelRaised,
+                          child: Icon(
+                            Icons.person_outline_rounded,
+                            size: 18,
+                            color: tokens.onPanel,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

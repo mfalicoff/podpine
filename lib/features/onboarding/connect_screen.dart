@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/l10n.dart';
 import '../../core/theme.dart';
+import '../shared/artwork.dart';
 import '../../providers.dart';
 
 class ConnectScreen extends ConsumerStatefulWidget {
@@ -42,19 +43,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                   children: [
                     Align(
                       alignment: Alignment.centerLeft,
-                      child: Container(
-                        width: 62,
-                        height: 62,
-                        decoration: BoxDecoration(
-                          color: PodpineTheme.pine,
-                          borderRadius: BorderRadius.circular(19),
-                        ),
-                        child: const Icon(
-                          Icons.park_rounded,
-                          color: Color(0xFFF3C969),
-                          size: 38,
-                        ),
-                      ),
+                      child: const PodpineMark(size: 62),
                     ),
                     const SizedBox(height: 30),
                     Text(
@@ -129,7 +118,9 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                       const SizedBox(height: 14),
                       Text(
                         app.error!,
-                        style: const TextStyle(color: Color(0xFFAE3926)),
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
                       ),
                     ],
                     const SizedBox(height: 20),
@@ -182,7 +173,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                           child: Text(
                             context.l10n.secureStorageExplanation,
                             style: TextStyle(
-                              fontFamily: 'sans-serif',
+                              fontFamily: PodpineTheme.monoFamily,
                               fontSize: 12,
                               color: Theme.of(
                                 context,

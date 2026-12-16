@@ -171,5 +171,16 @@
   "unsubscribeSelectedBody": "Their locally cached episodes will be removed from the library.",
   "unsubscribedResult": "Unsubscribed from {count}.{failure}",
   "@unsubscribedResult": {"placeholders": {"count": {"type": "int"}, "failure": {"type": "String"}}},
-  "keyboardNavigationHint": "Use Alt plus 1 through 5 to switch sections."
+  "keyboardNavigationHint": "Use Alt plus 1 through 3 to switch sections, and Alt plus 4 to find podcasts.",
+  "settings": "Settings",
+  "find": "Find",
+  "findPodcasts": "Find podcasts",
+  "nowPlaying": "Now playing",
+  "server": "Server",
+  "demoServer": "Demo library",
+  "appearance": "Appearance",
+  "developer": "Developer",
+  "account": "Account",
+  "sectionNewCount": "{count} new",
+  "@sectionNewCount": {"placeholders": {"count": {"type": "int"}}}
 }

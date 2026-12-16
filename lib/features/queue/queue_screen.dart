@@ -7,9 +7,23 @@ import '../../providers.dart';
 import '../shared/artwork.dart';
 import '../shared/episode_tile.dart';
 import '../shared/multi_select.dart';
+import '../../core/theme.dart';
 
 class QueueScreen extends ConsumerStatefulWidget {
-  const QueueScreen({super.key});
+  const QueueScreen({
+    super.key,
+    this.showTitle = true,
+    this.header,
+    this.footer,
+  });
+
+  final bool showTitle;
+
+  /// Shown above the queue, for example what is playing now.
+  final Widget? header;
+
+  /// Shown after the last queued episode.
+  final Widget? footer;
 
   @override
   ConsumerState<QueueScreen> createState() => _QueueScreenState();
@@ -23,30 +37,31 @@ class _QueueScreenState extends ConsumerState<QueueScreen> {
   @override
   Widget build(BuildContext context) {
     final queue = ref.watch(queueProvider);
+    final tokens = PodpineTokens.of(context);
     return SafeArea(
       child: CustomScrollView(
         slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 6),
-            sliver: SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    context.l10n.upNext,
-                    style: Theme.of(context).textTheme.headlineLarge,
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    context.l10n.queueFollowsDevices,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+          if (widget.showTitle)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 6),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      context.l10n.upNext,
+                      style: Theme.of(context).textTheme.displaySmall,
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 5),
+                    Text(
+                      context.l10n.queueFollowsDevices,
+                      style: tokens.mono(),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
+          if (widget.header != null) SliverToBoxAdapter(child: widget.header),
           ...queue.when(
             data: (items) {
               if (!_reorderPending) _visibleItems = items;
@@ -56,31 +71,33 @@ class _QueueScreenState extends ConsumerState<QueueScreen> {
                   ? [
                       SliverFillRemaining(
                         hasScrollBody: false,
-                        child: EmptyState(
-                          icon: Icons.queue_music_rounded,
-                          title: context.l10n.nothingQueued,
-                          body: context.l10n.queueEmptyBody,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            EmptyState(
+                              icon: Icons.queue_music_rounded,
+                              title: context.l10n.nothingQueued,
+                              body: context.l10n.queueEmptyBody,
+                            ),
+                            ?widget.footer,
+                          ],
                         ),
                       ),
                     ]
                   : [
                       SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
-                          child: Row(
+                        child: SectionHeading(
+                          '${context.l10n.queue} — '
+                          '${visibleItems.length.toString().padLeft(2, '0')}',
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              FilledButton.icon(
+                              IconButton(
                                 onPressed: () => ref
                                     .read(playerControllerProvider)
                                     .playEpisode(visibleItems.first),
+                                tooltip: context.l10n.playQueue,
                                 icon: const Icon(Icons.play_arrow_rounded),
-                                label: Text(context.l10n.playQueue),
-                              ),
-                              const SizedBox(width: 8),
-                              IconButton(
-                                onPressed: _confirmClear,
-                                tooltip: context.l10n.clearQueue,
-                                icon: const Icon(Icons.clear_all_rounded),
                               ),
                               if (!_selection.isActive)
                                 IconButton(
@@ -88,15 +105,10 @@ class _QueueScreenState extends ConsumerState<QueueScreen> {
                                   tooltip: context.l10n.selectEpisodes,
                                   icon: const Icon(Icons.checklist_rounded),
                                 ),
-                              const Spacer(),
-                              Text(
-                                context.l10n.episodeCount(visibleItems.length),
-                                style: TextStyle(
-                                  fontFamily: 'sans-serif',
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant,
-                                ),
+                              IconButton(
+                                onPressed: _confirmClear,
+                                tooltip: context.l10n.clearQueue,
+                                icon: const Icon(Icons.clear_all_rounded),
                               ),
                             ],
                           ),
@@ -125,61 +137,42 @@ class _QueueScreenState extends ConsumerState<QueueScreen> {
                         itemBuilder: (_, index) => Material(
                           key: ValueKey(visibleItems[index].id),
                           type: MaterialType.transparency,
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              ReorderableDragStartListener(
-                                index: index,
-                                enabled: !_selection.isActive,
-                                child: SizedBox(
-                                  width: 44,
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.end,
-                                    children: [
-                                      Text(
-                                        '${index + 1}',
-                                        style: TextStyle(
-                                          fontFamily: 'sans-serif',
-                                          color: Theme.of(
-                                            context,
-                                          ).colorScheme.onSurfaceVariant,
-                                        ),
-                                      ),
-                                      Icon(
-                                        Icons.drag_handle_rounded,
-                                        size: 18,
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.onSurfaceVariant,
-                                      ),
-                                    ],
+                          child: EpisodeTile(
+                            episode: visibleItems[index],
+                            compact: true,
+                            leading: ReorderableDragStartListener(
+                              index: index,
+                              enabled: !_selection.isActive,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${index + 1}'.padLeft(2, '0'),
+                                    style: tokens.mono(size: 13),
                                   ),
-                                ),
+                                  Icon(
+                                    Icons.drag_handle_rounded,
+                                    size: 18,
+                                    color: tokens.dim,
+                                  ),
+                                ],
                               ),
-                              Expanded(
-                                child: EpisodeTile(
-                                  episode: visibleItems[index],
-                                  compact: true,
-                                  selectionMode: _selection.isActive,
-                                  selected: _selection.contains(
-                                    visibleItems[index].id,
-                                  ),
-                                  onLongPress: () => setState(
-                                    () => _selection.start(
-                                      visibleItems[index].id,
-                                    ),
-                                  ),
-                                  onSelected: () => setState(
-                                    () => _selection.toggle(
-                                      visibleItems[index].id,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
+                            ),
+                            selectionMode: _selection.isActive,
+                            selected: _selection.contains(
+                              visibleItems[index].id,
+                            ),
+                            onLongPress: () => setState(
+                              () => _selection.start(visibleItems[index].id),
+                            ),
+                            onSelected: () => setState(
+                              () => _selection.toggle(visibleItems[index].id),
+                            ),
                           ),
                         ),
                       ),
+                      if (widget.footer != null)
+                        SliverToBoxAdapter(child: widget.footer),
                       const SliverToBoxAdapter(child: SizedBox(height: 24)),
                     ];
             },

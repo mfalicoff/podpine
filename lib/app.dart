@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/l10n.dart';
 import 'core/theme.dart';
+import 'features/shared/artwork.dart';
 import 'features/onboarding/connect_screen.dart';
 import 'features/shell/app_shell.dart';
 import 'providers.dart';
@@ -47,7 +48,7 @@ class _BootScreen extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const _PineMark(size: 64),
+          const PodpineMark(size: 64),
           const SizedBox(height: 20),
           Text(
             context.l10n.appName,
@@ -61,33 +62,6 @@ class _BootScreen extends StatelessWidget {
           ),
         ],
       ),
-    ),
-  );
-}
-
-class _PineMark extends StatelessWidget {
-  const _PineMark({this.size = 48});
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      color: PodpineTheme.pine,
-      borderRadius: BorderRadius.circular(size * .31),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x24173F35),
-          blurRadius: 22,
-          offset: Offset(0, 10),
-        ),
-      ],
-    ),
-    child: Icon(
-      Icons.park_rounded,
-      color: const Color(0xFFF3C969),
-      size: size * .58,
     ),
   );
 }

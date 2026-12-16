@@ -56,7 +56,7 @@ Future<PodpineAudioHandler> initializeAudioService() => AudioService.init(
     androidNotificationIcon: 'drawable/ic_stat_podpine',
     androidNotificationOngoing: true,
     androidStopForegroundOnPause: true,
-    notificationColor: Color(0xFF173F35),
+    notificationColor: Color(0xFF111111),
     fastForwardInterval: Duration(seconds: 30),
     rewindInterval: Duration(seconds: 15),
     preloadArtwork: true,

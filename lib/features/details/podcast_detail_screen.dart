@@ -347,7 +347,6 @@ class _PodcastHeader extends StatelessWidget {
         title: podcast.title,
         url: podcast.artworkUrl,
         size: constraints.maxWidth < 520 ? 112 : 126,
-        radius: 24,
       );
       final details = Column(
         crossAxisAlignment: constraints.maxWidth < 520
@@ -536,7 +535,6 @@ class EpisodeDetailScreen extends ConsumerWidget {
               title: episode.title,
               url: episode.artworkUrl,
               size: 210,
-              radius: 28,
             ),
           ),
           const SizedBox(height: 22),

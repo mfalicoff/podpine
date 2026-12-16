@@ -1039,8 +1039,68 @@ abstract class AppLocalizations {
   /// No description provided for @keyboardNavigationHint.
   ///
   /// In en, this message translates to:
-  /// **'Use Alt plus 1 through 5 to switch sections.'**
+  /// **'Use Alt plus 1 through 3 to switch sections, and Alt plus 4 to find podcasts.'**
   String get keyboardNavigationHint;
+
+  /// No description provided for @settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settings;
+
+  /// No description provided for @find.
+  ///
+  /// In en, this message translates to:
+  /// **'Find'**
+  String get find;
+
+  /// No description provided for @findPodcasts.
+  ///
+  /// In en, this message translates to:
+  /// **'Find podcasts'**
+  String get findPodcasts;
+
+  /// No description provided for @nowPlaying.
+  ///
+  /// In en, this message translates to:
+  /// **'Now playing'**
+  String get nowPlaying;
+
+  /// No description provided for @server.
+  ///
+  /// In en, this message translates to:
+  /// **'Server'**
+  String get server;
+
+  /// No description provided for @demoServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo library'**
+  String get demoServer;
+
+  /// No description provided for @appearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get appearance;
+
+  /// No description provided for @developer.
+  ///
+  /// In en, this message translates to:
+  /// **'Developer'**
+  String get developer;
+
+  /// No description provided for @account.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get account;
+
+  /// No description provided for @sectionNewCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} new'**
+  String sectionNewCount(int count);
 }
 
 class _AppLocalizationsDelegate

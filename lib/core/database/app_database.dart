@@ -590,9 +590,15 @@ class AppDatabase extends _$AppDatabase {
     podcastRows,
   )..where((row) => row.id.equals(podcastId))).getSingleOrNull();
 
-  Future<PodcastRecord?> podcastByFeedUrl(String feedUrl) => (select(
-    podcastRows,
-  )..where((row) => row.feedUrl.equals(feedUrl))).getSingleOrNull();
+  /// Subscriptions synced without a feed URL store `''`, so an empty URL never
+  /// identifies a podcast, and duplicates must not throw.
+  Future<PodcastRecord?> podcastByFeedUrl(String feedUrl) async {
+    if (feedUrl.trim().isEmpty) return null;
+    return (select(podcastRows)
+          ..where((row) => row.feedUrl.equals(feedUrl))
+          ..limit(1))
+        .getSingleOrNull();
+  }
 
   Future<List<EpisodeRecord>> podcastEpisodes(int podcastId) =>
       (select(episodeRows)

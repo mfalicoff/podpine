@@ -40,10 +40,6 @@ flowchart LR
 
 Repeated playback updates coalesce per episode, and concurrent queue edits use stable ordering plus operation IDs. When Pinepods exposes playback timestamps or device identifiers, Podpine reads them; its current write API does not accept those fields, so the client retains the metadata in its durable outbox and local playback state.
 
-## Next implementation milestones
+## Status
 
-1. Add automatic download and retention policies on top of the manual download manager.
-2. Add discovery ranking, history, and category browsing refinements.
-3. Add operation-level conflict handling for concurrent queue edits.
-4. Schedule opportunistic refresh with Android WorkManager and iOS BackgroundTasks.
-5. Add API fixture tests for Pinepods response variants and migration tests for Drift schema changes.
+Automatic download and retention policies, conflict-safe queue sync, background refresh (WorkManager / BackgroundTasks), Pinepods fixture tests and Drift migration tests have all shipped. Current focus is the UI rebuild; see [ui/README.md](ui/README.md) for the audit and plan.

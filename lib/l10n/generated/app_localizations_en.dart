@@ -545,5 +545,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get keyboardNavigationHint =>
-      'Use Alt plus 1 through 5 to switch sections.';
+      'Use Alt plus 1 through 3 to switch sections, and Alt plus 4 to find podcasts.';
+
+  @override
+  String get settings => 'Settings';
+
+  @override
+  String get find => 'Find';
+
+  @override
+  String get findPodcasts => 'Find podcasts';
+
+  @override
+  String get nowPlaying => 'Now playing';
+
+  @override
+  String get server => 'Server';
+
+  @override
+  String get demoServer => 'Demo library';
+
+  @override
+  String get appearance => 'Appearance';
+
+  @override
+  String get developer => 'Developer';
+
+  @override
+  String get account => 'Account';
+
+  @override
+  String sectionNewCount(int count) {
+    return '$count new';
+  }
 }

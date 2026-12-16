@@ -13,6 +13,7 @@ import '../downloads/download_storage_screen.dart';
 import '../shared/artwork.dart';
 import '../shared/multi_select.dart';
 import 'library_models.dart';
+import '../../core/theme.dart';
 
 class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({super.key});
@@ -481,7 +482,6 @@ class _PodcastCard extends StatelessWidget {
                       title: podcast.title,
                       url: podcast.artworkUrl,
                       size: size.maxWidth,
-                      radius: 18,
                     ),
                   ),
                 ),
@@ -500,7 +500,7 @@ class _PodcastCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontFamily: 'sans-serif',
+                    fontFamily: PodpineTheme.monoFamily,
                     fontSize: 11,
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
