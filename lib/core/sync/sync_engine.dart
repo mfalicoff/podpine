@@ -30,6 +30,15 @@ class SyncEngine {
 
   static const maxRetryDelay = Duration(minutes: 5);
 
+  /// A change that keeps failing with server or network errors is set aside
+  /// as failed after this many attempts (the outbox screen can retry it), so
+  /// it stops blocking later changes and every refresh behind it.
+  static const maxTransientAttempts = 10;
+
+  /// One flush at a time per database: two overlapping flushes would send
+  /// the same queue operation twice from the same base revision.
+  static final Expando<Future<void>> _flushes = Expando<Future<void>>();
+
   Future<void> refresh({bool forceMutationRetry = false}) async {
     await diagnostics.breadcrumb(DiagnosticArea.sync, 'refresh_started');
     try {
@@ -194,6 +203,26 @@ class SyncEngine {
   }
 
   Future<void> flushPendingMutations({bool ignoreBackoff = false}) async {
+    final previous = _flushes[database];
+    final operation = () async {
+      if (previous != null) {
+        try {
+          await previous;
+        } catch (_) {
+          // The earlier flush reported its own failure.
+        }
+      }
+      await _flushPendingMutations(ignoreBackoff: ignoreBackoff);
+    }();
+    _flushes[database] = operation;
+    try {
+      await operation;
+    } finally {
+      if (identical(_flushes[database], operation)) _flushes[database] = null;
+    }
+  }
+
+  Future<void> _flushPendingMutations({bool ignoreBackoff = false}) async {
     final now = _clock();
     Map<int, RemoteEpisode>? remoteEpisodes;
     for (final mutation in await database.readyMutations(
@@ -321,7 +350,11 @@ class SyncEngine {
       } catch (error, stackTrace) {
         final attemptedAt = _clock();
         final message = _shortError(error);
-        final permanent = _isPermanent(error);
+        final authRejected = _isAuthRejection(error);
+        final permanent =
+            !authRejected &&
+            (_isPermanent(error) ||
+                mutation.attempts + 1 >= maxTransientAttempts);
         await diagnostics.failure(
           DiagnosticArea.sync,
           'mutation_flush',
@@ -333,6 +366,18 @@ class SyncEngine {
             'permanent': permanent,
           },
         );
+        if (authRejected) {
+          // The key was revoked or changed: keep every change for after the
+          // listener signs in again, and stop here.
+          await database.scheduleMutationRetry(
+            id: mutation.id,
+            attempts: mutation.attempts,
+            attemptedAt: attemptedAt,
+            nextAttemptAt: attemptedAt.add(maxRetryDelay),
+            error: message,
+          );
+          throw const SyncAuthRejectedException();
+        }
         if (permanent) {
           await database.markMutationFailed(
             id: mutation.id,
@@ -386,6 +431,9 @@ class SyncEngine {
       remote == null ? null : resolvePlaybackEvent(event, remote),
     );
   }
+
+  static bool _isAuthRejection(Object error) =>
+      error is PinepodsException && error.statusCode == 401;
 
   static bool _isPermanent(Object error) {
     if (error is UnsupportedError ||
@@ -444,6 +492,15 @@ class _FallbackPlaybackDecision {
 
   final Map<int, RemoteEpisode>? remoteEpisodes;
   final PlaybackEventDecision? eventDecision;
+}
+
+/// The server rejected the API key while sending queued changes. The
+/// changes stay queued for after the listener signs in again.
+class SyncAuthRejectedException implements Exception {
+  const SyncAuthRejectedException();
+
+  @override
+  String toString() => 'The server rejected the saved API key.';
 }
 
 class SyncDeferredException implements Exception {

@@ -279,6 +279,9 @@ class AppDatabase extends _$AppDatabase {
         executor ??
             driftDatabase(
               name: 'podpine',
+              // Background refresh opens the database from another isolate;
+              // sharing one connection avoids "database is locked" errors.
+              native: const DriftNativeOptions(shareAcrossIsolates: true),
               web: DriftWebOptions(
                 sqlite3Wasm: Uri.parse('sqlite3.wasm'),
                 driftWorker: Uri.parse('drift_worker.js'),

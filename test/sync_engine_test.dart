@@ -247,7 +247,7 @@ void main() {
         episodeId: const Value(8),
         payload: const Value('{"seconds":22}'),
         createdAt: now,
-        attempts: const Value(50),
+        attempts: const Value(8),
       ),
     );
 
@@ -268,7 +268,28 @@ void main() {
     );
   });
 
-  test('authorization failures become inspectable terminal failures', () async {
+  test('a change failing again and again is set aside', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final backend = _FakeBackend()..positionFailures = 1;
+    await database.enqueueMutation(
+      SyncMutationsCompanion.insert(
+        id: 'stuck',
+        type: 'position',
+        episodeId: const Value(8),
+        payload: const Value('{"seconds":22}'),
+        createdAt: DateTime.utc(2026, 8, 10),
+        attempts: const Value(SyncEngine.maxTransientAttempts - 1),
+      ),
+    );
+
+    await SyncEngine(database, backend, 7).refresh();
+
+    expect(await database.pendingMutations(), isEmpty);
+    expect((await database.failedMutations()).single.id, 'stuck');
+  });
+
+  test('a rejected API key keeps changes queued', () async {
     final database = AppDatabase(NativeDatabase.memory());
     addTearDown(database.close);
     final backend = _FakeBackend()
@@ -286,13 +307,15 @@ void main() {
       ),
     );
 
-    await SyncEngine(database, backend, 7).refresh();
+    await expectLater(
+      SyncEngine(database, backend, 7).refresh(),
+      throwsA(isA<SyncAuthRejectedException>()),
+    );
 
-    expect(await database.pendingMutations(), isEmpty);
-    final failed = (await database.failedMutations()).single;
-    expect(failed.state, 'failed');
-    expect(failed.attempts, 1);
-    expect(failed.lastError, contains('API key rejected'));
+    final pending = (await database.pendingMutations()).single;
+    expect(pending.id, 'denied-position');
+    expect(pending.lastError, contains('API key rejected'));
+    expect(await database.failedMutations(), isEmpty);
   });
 
   test('network restoration forces a pending outbox flush', () async {

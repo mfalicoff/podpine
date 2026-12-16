@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:podpine/core/backend/pinepods_backend.dart';
 import 'package:podpine/core/backend/podcast_backend.dart';
+import 'package:podpine/core/sync/playback_sync.dart';
 
 void main() {
   group('Pinepods API fixture contracts', () {
@@ -59,7 +60,7 @@ void main() {
         final backend = _fixtureBackend(
           '/api/data/return_episodes/42',
           _fixture('episodes'),
-          expectedQuery: const {'limit': '500'},
+          expectedQuery: const {'limit': '200', 'offset': '0'},
         );
 
         final episode = (await backend.getEpisodes(42)).single;
@@ -402,6 +403,164 @@ void main() {
 
       expect(request.url.path, '/api/data/clear_queue');
       expect(jsonDecode(request.body), {'user_id': 42});
+    });
+  });
+
+  group('Pinepods sync contracts', () {
+    Map<String, Object?> row(int id, {bool youtube = false}) => {
+      'episodeid': id,
+      'podcastid': 3,
+      'podcastname': 'Cast',
+      'episodetitle': 'Episode $id',
+      'episodepubdate': '2026-05-01T09:30:00',
+      'episodeurl': 'https://media.test/$id.mp3',
+      'is_youtube': youtube,
+    };
+
+    test('episodes are read page by page up to the total', () async {
+      final offsets = <String>[];
+      final backend = _backend(
+        MockClient((request) async {
+          final offset = int.parse(request.url.queryParameters['offset']!);
+          offsets.add('$offset');
+          final page = [
+            for (var id = offset + 1; id <= offset + 200 && id <= 450; id++)
+              row(id),
+          ];
+          return _json({'episodes': page, 'total': 450});
+        }),
+      );
+
+      final episodes = await backend.getEpisodes(1);
+
+      expect(offsets, ['0', '200', '400']);
+      expect(episodes, hasLength(450));
+    });
+
+    test('a server that ignores the offset is read once', () async {
+      var requests = 0;
+      final backend = _backend(
+        MockClient((request) async {
+          requests++;
+          return _json({
+            'episodes': [for (var id = 1; id <= 200; id++) row(id)],
+          });
+        }),
+      );
+
+      expect(await backend.getEpisodes(1), hasLength(200));
+      expect(requests, 2);
+    });
+
+    test('naive server timestamps are UTC', () async {
+      final backend = _backend(
+        MockClient(
+          (_) async => _json({
+            'episodes': [row(1)],
+            'total': 1,
+          }),
+        ),
+      );
+
+      final episode = (await backend.getEpisodes(1)).single;
+
+      expect(episode.publishedAt, DateTime.utc(2026, 5, 1, 9, 30));
+    });
+
+    test(
+      'YouTube videos get their own ids and are sent back as videos',
+      () async {
+        final bodies = <Map<String, dynamic>>[];
+        final backend = _backend(
+          MockClient((request) async {
+            if (request.method == 'GET') {
+              return _json({
+                'episodes': [row(5), row(5, youtube: true)],
+                'total': 2,
+              });
+            }
+            bodies.add(jsonDecode(request.body) as Map<String, dynamic>);
+            return _json({'detail': 'ok'});
+          }),
+        );
+
+        final episodes = await backend.getEpisodes(1);
+        expect(episodes.map((episode) => episode.id).toSet(), hasLength(2));
+        final video = episodes.firstWhere((episode) => episode.isYoutube);
+        expect(video.id, PinepodsBackend.youtubeIdOffset + 5);
+
+        await backend.markCompleted(1, video.id, true);
+        await backend.addToQueue(1, 5);
+
+        expect(bodies[0], containsPair('episode_id', 5));
+        expect(bodies[0], containsPair('is_youtube', true));
+        expect(bodies[1], containsPair('is_youtube', false));
+        expect(bodies[1], containsPair('position', 'bottom'));
+      },
+    );
+
+    test('positions go to /progress with their time', () async {
+      final paths = <String>[];
+      Map<String, dynamic>? progress;
+      final backend = _backend(
+        MockClient((request) async {
+          paths.add(request.url.path);
+          progress = jsonDecode(request.body) as Map<String, dynamic>;
+          return _json({'results': []});
+        }),
+      );
+
+      await backend.updatePlaybackEvent(
+        1,
+        PlaybackSyncEvent(
+          episodeId: 9,
+          positionSeconds: 120,
+          durationSeconds: 3600,
+          completed: false,
+          kind: PlaybackEventKind.seek,
+          occurredAt: DateTime.utc(2026, 12, 1, 8),
+          deviceId: 'phone',
+          mediaIdentity: '',
+        ),
+      );
+
+      expect(paths, ['/api/data/progress']);
+      final update = (progress!['updates'] as List).single as Map;
+      expect(update['episode_id'], 9);
+      expect(update['position'], 120);
+      expect(update['at'], DateTime.utc(2026, 12, 1, 8).millisecondsSinceEpoch);
+    });
+
+    test('servers without /progress get the untimed endpoint', () async {
+      final paths = <String>[];
+      final backend = _backend(
+        MockClient((request) async {
+          paths.add(request.url.path);
+          if (request.url.path.endsWith('/progress')) {
+            return http.Response('', 404);
+          }
+          return _json({'detail': 'ok'});
+        }),
+      );
+      final event = PlaybackSyncEvent(
+        episodeId: 9,
+        positionSeconds: 120,
+        durationSeconds: 3600,
+        completed: false,
+        kind: PlaybackEventKind.progress,
+        occurredAt: DateTime.utc(2026, 12, 1, 8),
+        deviceId: 'phone',
+        mediaIdentity: '',
+      );
+
+      await backend.updatePlaybackEvent(1, event);
+      await backend.updatePlaybackEvent(1, event);
+
+      expect(paths, [
+        '/api/data/progress',
+        '/api/data/record_listen_duration',
+        '/api/data/record_listen_duration',
+      ]);
     });
   });
 

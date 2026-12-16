@@ -37,6 +37,9 @@ class AppController extends ChangeNotifier {
   String? serverUrl;
   int? userId;
   DateTime? lastSyncedAt;
+
+  /// The server rejected the stored API key on the last refresh.
+  bool authRejected = false;
   PodcastBackend? backend;
   int? Function()? activeEpisodeId;
   String? _apiKey;
@@ -82,6 +85,14 @@ class AppController extends ChangeNotifier {
         apiKey: apiKey.trim(),
       );
       final verifiedUserId = await candidate.verifyConnection();
+      // Another server or account: the cached library, queue and unsent
+      // changes belong to the old one and would be sent to the new one.
+      final previous = await credentials.read();
+      if (previous != null &&
+          (previous.serverUrl != normalized ||
+              previous.userId != verifiedUserId)) {
+        await database.clearAll();
+      }
       await credentials.write(
         StoredSession(
           serverUrl: normalized,
@@ -158,7 +169,17 @@ class AppController extends ChangeNotifier {
         userId!,
       ).refresh(forceMutationRetry: forceMutationRetry);
       lastSyncedAt = DateTime.now();
+      authRejected = false;
     } catch (exception) {
+      if (exception is SyncAuthRejectedException ||
+          (exception is PinepodsException && exception.statusCode == 401)) {
+        authRejected = true;
+        error =
+            'The server rejected your API key. Unsent changes are kept '
+            'on this device.';
+        if (!silent) rethrow;
+        return;
+      }
       if (exception is PinepodsException && exception.statusCode == 403) {
         try {
           await _resolveUserIdentity();

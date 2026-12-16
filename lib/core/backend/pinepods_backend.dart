@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../sync/playback_sync.dart';
 import 'podcast_backend.dart';
 import '../../features/player/playback_options.dart';
 
@@ -20,7 +21,8 @@ class PinepodsBackend
         PodcastBackend,
         EpisodeDownloadBackend,
         QueueControlBackend,
-        PlaylistBackend {
+        PlaylistBackend,
+        PlaybackEventBackend {
   PinepodsBackend({
     required String serverUrl,
     required this.apiKey,
@@ -28,6 +30,22 @@ class PinepodsBackend
     this.requestTimeout = const Duration(seconds: 15),
   }) : baseUri = Uri.parse(serverUrl.replaceFirst(RegExp(r'/+$'), '')),
        _client = client ?? http.Client();
+
+  /// Podcast episodes and YouTube videos are numbered separately on the
+  /// server, so the same number can name one of each. Videos get local ids
+  /// above this; [serverEpisode] turns a local id back into the server's.
+  static const youtubeIdOffset = 1 << 40;
+
+  static ({int id, bool youtube}) serverEpisode(int localId) =>
+      localId >= youtubeIdOffset
+      ? (id: localId - youtubeIdOffset, youtube: true)
+      : (id: localId, youtube: false);
+
+  /// Episodes per page: the server's maximum.
+  static const episodePageSize = 200;
+
+  /// Set once the server turns out to have no `/progress` endpoint.
+  bool _progressUnsupported = false;
 
   final Uri baseUri;
   final String apiKey;
@@ -117,10 +135,28 @@ class PinepodsBackend
 
   @override
   Future<List<RemoteEpisode>> getEpisodes(int userId) async {
-    final json = await _get('/api/data/return_episodes/$userId', {
-      'limit': '500',
-    });
-    return _mapRows(json, 'episodes', 'episodes', _episodeFromJson);
+    // The server returns at most 200 episodes a page, with the total.
+    final episodes = <RemoteEpisode>[];
+    final seen = <int>{};
+    for (var page = 0; page < 50; page++) {
+      final json = await _get('/api/data/return_episodes/$userId', {
+        'limit': '$episodePageSize',
+        'offset': '${episodes.length}',
+      });
+      final rows = _mapRows(json, 'episodes', 'episodes', _episodeFromJson);
+      final fresh = [
+        for (final episode in rows)
+          if (seen.add(episode.id)) episode,
+      ];
+      episodes.addAll(fresh);
+      final total = json is Map ? _field(json, 'total') : null;
+      final more = total == null
+          ? rows.length >= episodePageSize
+          : episodes.length < _int(total);
+      // An older server ignores the offset and repeats the first page.
+      if (!more || fresh.isEmpty) break;
+    }
+    return episodes;
   }
 
   @override
@@ -312,7 +348,8 @@ class PinepodsBackend
   }
 
   @override
-  Future<String> getChapters(int userId, int episodeId) async {
+  Future<String> getChapters(int userId, int localEpisodeId) async {
+    final episodeId = serverEpisode(localEpisodeId).id;
     final json = await _get('/api/data/fetch_podcasting_2_data', {
       'episode_id': '$episodeId',
       'user_id': '$userId',
@@ -326,34 +363,93 @@ class PinepodsBackend
   }
 
   @override
-  Future<void> updatePlayback(int userId, int episodeId, Duration position) =>
-      _post('/api/data/record_listen_duration', {
-        'episode_id': episodeId,
+  Future<void> updatePlayback(int userId, int episodeId, Duration position) {
+    final episode = serverEpisode(episodeId);
+    return _post('/api/data/record_listen_duration', {
+      'episode_id': episode.id,
+      'user_id': userId,
+      'listen_duration': position.inSeconds,
+      'is_youtube': episode.youtube,
+    });
+  }
+
+  @override
+  Future<void> markCompleted(int userId, int episodeId, bool completed) {
+    final episode = serverEpisode(episodeId);
+    return _post(
+      completed
+          ? '/api/data/mark_episode_completed'
+          : '/api/data/mark_episode_uncompleted',
+      {
+        'episode_id': episode.id,
         'user_id': userId,
-        'listen_duration': position.inSeconds,
-        'is_youtube': false,
-      });
+        'is_youtube': episode.youtube,
+      },
+    );
+  }
+
+  /// Positions go to `/progress`, which keeps the newest observation by its
+  /// timestamp, so an offline report sent late cannot overwrite newer
+  /// listening from another device, and a rewind is kept. Servers without it
+  /// get the untimed `record_listen_duration`.
+  @override
+  Future<void> updatePlaybackEvent(int userId, PlaybackSyncEvent event) async {
+    switch (event.kind) {
+      case PlaybackEventKind.completed || PlaybackEventKind.uncompleted:
+        return markCompleted(userId, event.episodeId, event.completed);
+      case PlaybackEventKind.progress || PlaybackEventKind.seek:
+        if (!_progressUnsupported) {
+          final episode = serverEpisode(event.episodeId);
+          try {
+            await _post('/api/data/progress', {
+              'sent_at': DateTime.now().millisecondsSinceEpoch,
+              'updates': [
+                {
+                  'episode_id': episode.id,
+                  'is_youtube': episode.youtube,
+                  'position': event.positionSeconds,
+                  'at': event.occurredAt.millisecondsSinceEpoch,
+                  if (event.durationSeconds > 0)
+                    'duration': event.durationSeconds,
+                },
+              ],
+            });
+            return;
+          } on PinepodsException catch (error) {
+            if (error.statusCode != 404 && error.statusCode != 405) rethrow;
+            _progressUnsupported = true;
+          }
+        }
+        return updatePlayback(
+          userId,
+          event.episodeId,
+          Duration(seconds: event.positionSeconds),
+        );
+    }
+  }
 
   @override
-  Future<void> markCompleted(int userId, int episodeId, bool completed) =>
-      _post(
-        completed
-            ? '/api/data/mark_episode_completed'
-            : '/api/data/mark_episode_uncompleted',
-        {'episode_id': episodeId, 'user_id': userId, 'is_youtube': false},
-      );
+  Future<void> addToQueue(int userId, int episodeId) {
+    final episode = serverEpisode(episodeId);
+    return _post('/api/data/queue_pod', {
+      'episode_id': episode.id,
+      'user_id': userId,
+      'is_youtube': episode.youtube,
+      // Last in line, whatever the listener's web setting; the app places
+      // "play next" itself with a reorder.
+      'position': 'bottom',
+    });
+  }
 
   @override
-  Future<void> addToQueue(int userId, int episodeId) => _post(
-    '/api/data/queue_pod',
-    {'episode_id': episodeId, 'user_id': userId, 'is_youtube': false},
-  );
-
-  @override
-  Future<void> removeFromQueue(int userId, int episodeId) => _post(
-    '/api/data/remove_queued_pod',
-    {'episode_id': episodeId, 'user_id': userId, 'is_youtube': false},
-  );
+  Future<void> removeFromQueue(int userId, int episodeId) {
+    final episode = serverEpisode(episodeId);
+    return _post('/api/data/remove_queued_pod', {
+      'episode_id': episode.id,
+      'user_id': userId,
+      'is_youtube': episode.youtube,
+    });
+  }
 
   @override
   Future<void> setEpisodeDownloaded(
@@ -365,16 +461,18 @@ class PinepodsBackend
         ? '/api/data/bulk_download_episodes'
         : '/api/data/bulk_delete_downloaded_episodes',
     {
-      'episode_ids': [episodeId],
+      'episode_ids': [serverEpisode(episodeId).id],
       'user_id': userId,
-      'is_youtube': false,
+      'is_youtube': serverEpisode(episodeId).youtube,
     },
   );
 
   @override
   Future<void> reorderQueue(int userId, List<int> episodeIds) => _post(
     '/api/data/reorder_queue',
-    {'episode_ids': episodeIds},
+    {
+      'episode_ids': [for (final id in episodeIds) serverEpisode(id).id],
+    },
     {'user_id': '$userId'},
   );
 
@@ -456,8 +554,9 @@ class PinepodsBackend
       );
     }
     final queuePosition = _field(json, 'queueposition');
+    final isYoutube = _bool(_field(json, 'is_youtube'));
     return RemoteEpisode(
-      id: id,
+      id: isYoutube && id > 0 ? youtubeIdOffset + id : id,
       podcastId: _int(_field(json, 'podcastid')) != 0
           ? _int(_field(json, 'podcastid'))
           : fallbackPodcast?.id ?? 0,
@@ -493,7 +592,7 @@ class PinepodsBackend
       completed: _bool(_field(json, 'completed')),
       queued: _bool(_field(json, 'queued')),
       downloaded: _bool(_field(json, 'downloaded')),
-      isYoutube: _bool(_field(json, 'is_youtube')),
+      isYoutube: isYoutube,
       chaptersJson: ChapterParser.normalizeMetadata(
         _field(json, 'chapters') ?? _field(json, 'episode_chapters'),
       ),
@@ -621,7 +720,12 @@ class PinepodsBackend
     final text = '$value'.trim();
     final parsedNumber = num.tryParse(text);
     if (parsedNumber != null) return _dateTime(parsedNumber);
-    return DateTime.tryParse(text)?.toUtc() ??
+    // Pinepods sends naive timestamps ("2026-05-01T09:30:00") that are UTC;
+    // parsed as they are, they would be read as local time.
+    final naive = RegExp(
+      r'^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$',
+    ).hasMatch(text);
+    return DateTime.tryParse(naive ? '${text}Z' : text)?.toUtc() ??
         DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
   }
 
