@@ -203,9 +203,8 @@ Done on `redesign/editorial`:
   buttons, multi-select toolbar (inverted black bar), and dark-mode text
   colors on the background sync screen.
 
-Still open: list-detail panes
-on tablet; demo episodes have no audio, so play actions are hidden in the
-demo's episode detail.
+Still open: list-detail panes on tablet; demo episodes have no audio, so
+play actions are hidden in the demo's episode detail.
 
 ## Rebuild plan
 
