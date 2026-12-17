@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import '../../core/database/app_database.dart';
 import '../../core/l10n.dart';
 import 'audio_level_scanner.dart';
+import 'notification_permission.dart';
 import 'playback_options.dart';
 import 'podpine_audio_handler.dart';
 import 'silence_map.dart';
@@ -350,6 +351,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> _playGuarded() async {
+    unawaited(NotificationPermission.requestOnce());
     try {
       await _handler.play();
     } catch (_) {

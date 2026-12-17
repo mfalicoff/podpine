@@ -1,13 +1,16 @@
 package app.podpine.podpine
 
 import com.ryanheise.audioservice.AudioServiceActivity
+import android.Manifest
 import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioFormat
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
+import android.content.pm.PackageManager
 import android.os.BatteryManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
@@ -20,8 +23,36 @@ import kotlin.math.log10
 import kotlin.math.roundToInt
 
 class MainActivity : AudioServiceActivity() {
+    /** The Dart call waiting on the notification permission prompt. */
+    private var pendingNotificationResult: MethodChannel.Result? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "app.podpine.podpine/notifications",
+        ).setMethodCallHandler { call, result ->
+            if (call.method != "request") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                result.success(true)
+                return@setMethodCallHandler
+            }
+            if (pendingNotificationResult != null) {
+                result.success(false)
+                return@setMethodCallHandler
+            }
+            pendingNotificationResult = result
+            requestPermissions(
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                NOTIFICATION_PERMISSION_REQUEST,
+            )
+        }
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "app.podpine.podpine/storage",
@@ -65,6 +96,22 @@ class MainActivity : AudioServiceActivity() {
                 }
             }.start()
         }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != NOTIFICATION_PERMISSION_REQUEST) return
+        val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+        pendingNotificationResult?.success(granted)
+        pendingNotificationResult = null
+    }
+
+    private companion object {
+        const val NOTIFICATION_PERMISSION_REQUEST = 4101
     }
 }
 
