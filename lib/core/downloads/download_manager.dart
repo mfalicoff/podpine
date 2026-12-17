@@ -57,6 +57,7 @@ class DownloadManager extends ChangeNotifier {
   /// Failed automatic downloads stop retrying after this many attempts.
   static const maxAutomaticAttempts = 8;
   StreamSubscription<List<EpisodeRecord>>? _episodeSubscription;
+  StreamSubscription<List<int>>? _queueSubscription;
   Timer? _policyTimer;
 
   /// A hash of the episode fields the download rules read.
@@ -181,6 +182,12 @@ class DownloadManager extends ChangeNotifier {
       _ruleInputs = signature;
       unawaited(evaluateRules());
     });
+    // Queued episodes download when the setting is on. The first event is
+    // the queue as it stands, which the evaluation below already covers.
+    _queueSubscription = database
+        .watchQueueEpisodeIds()
+        .skip(1)
+        .listen((_) => unawaited(evaluateRules()));
     await evaluateRules();
     await refreshStorageSnapshot();
   }
@@ -859,15 +866,22 @@ class DownloadManager extends ChangeNotifier {
         connections.contains(ConnectivityResult.wifi) ||
         connections.contains(ConnectivityResult.ethernet);
     bool? isCharging;
+    Future<bool> allowedNow(DownloadRuleSettings settings) async {
+      if (settings.wifiOnly && !hasUnmetered) return false;
+      if (!settings.chargingOnly) return true;
+      isCharging ??= await charging.isCharging();
+      return isCharging == true;
+    }
+
+    final queued = global.downloadQueued
+        ? await database.queueEpisodeIds()
+        : const <int>[];
+    final queuedIds = queued.toSet();
     final podcastIds =
         episodes.map((episode) => episode.podcastId).toSet().toList()..sort();
     for (final podcastId in podcastIds) {
       final settings = overrides[podcastId]?.settings ?? global;
-      if (!settings.automatic || (settings.wifiOnly && !hasUnmetered)) continue;
-      if (settings.chargingOnly) {
-        isCharging ??= await charging.isCharging();
-        if (isCharging != true) continue;
-      }
+      if (!settings.automatic || !await allowedNow(settings)) continue;
       final candidates =
           episodes
               .where(
@@ -884,43 +898,69 @@ class DownloadManager extends ChangeNotifier {
       final selected = candidates.take(settings.episodeLimit).toList();
       for (final episode in candidates.skip(settings.episodeLimit)) {
         final job = jobs[episode.id];
-        // Never prune an episode the listener has started.
+        // Never prune an episode the listener has started, or one kept
+        // because it is queued.
         if (job?.automatic == true &&
             job?.downloadState != DownloadState.dismissed &&
             episode.positionSeconds == 0 &&
+            !queuedIds.contains(episode.id) &&
             !_active.containsKey(episode.id)) {
           await _remove(episode.id);
         }
       }
       for (final episode in selected) {
-        final job = jobs[episode.id];
-        if (_active.containsKey(episode.id)) continue;
-        switch (job?.downloadState) {
-          // Done, removed by the listener, or paused by the listener.
-          case DownloadState.completed ||
-              DownloadState.dismissed ||
-              DownloadState.paused:
-            continue;
-          case DownloadState.failed:
-            final retryAt = job!.nextAttemptAt;
-            // A manual failure, or an automatic one that gave up, waits for
-            // the listener's retry.
-            if (retryAt == null) continue;
-            if (retryAt.isAfter(now)) {
-              _schedulePolicyAt(retryAt);
-              continue;
-            }
-          case null || DownloadState.queued || DownloadState.downloading:
-            break;
-        }
-        await start(
-          episode,
-          allowCellular: true,
-          automatic: true,
-          storageFloorBytes: settings.storageFloorBytes,
-        );
+        await _startByRule(episode, jobs[episode.id], settings, now);
       }
     }
+
+    // Up Next, in its order, under each show's limits.
+    final episodeById = {for (final episode in episodes) episode.id: episode};
+    for (final id in queued) {
+      final episode = episodeById[id];
+      if (episode == null ||
+          episode.completed ||
+          episode.audioUrl.trim().isEmpty) {
+        continue;
+      }
+      final settings = overrides[episode.podcastId]?.settings ?? global;
+      if (!await allowedNow(settings)) continue;
+      await _startByRule(episode, jobs[id], settings, now);
+    }
+  }
+
+  /// Starts [episode] as an automatic download unless [job] says to leave
+  /// it: done, removed or paused by the listener, or waiting for a retry.
+  Future<void> _startByRule(
+    EpisodeRecord episode,
+    DownloadJobRecord? job,
+    DownloadRuleSettings settings,
+    DateTime now,
+  ) async {
+    if (_active.containsKey(episode.id)) return;
+    switch (job?.downloadState) {
+      // Done, removed by the listener, or paused by the listener.
+      case DownloadState.completed ||
+          DownloadState.dismissed ||
+          DownloadState.paused:
+        return;
+      case DownloadState.failed:
+        final retryAt = job!.nextAttemptAt;
+        // A manual failure, or an automatic one that gave up, waits for
+        // the listener's retry.
+        if (retryAt == null) return;
+        if (retryAt.isAfter(now)) {
+          _schedulePolicyAt(retryAt);
+          return;
+        }
+      case null || DownloadState.queued || DownloadState.downloading:
+        break;
+    }
+    await start(
+      episode,
+      allowCellular: true,
+      automatic: true,
+      storageFloorBytes: settings.storageFloorBytes,
+    );
   }
 
   Future<void> _applyRetention(
@@ -1065,6 +1105,7 @@ class DownloadManager extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     unawaited(_episodeSubscription?.cancel());
+    unawaited(_queueSubscription?.cancel());
     _policyTimer?.cancel();
     _policyDeadline = null;
     for (final active in _active.values) {

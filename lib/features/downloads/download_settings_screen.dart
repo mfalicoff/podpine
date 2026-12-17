@@ -140,6 +140,16 @@ class _DownloadSettingsScreenState
                           onChanged: (value) =>
                               _update(settings.copyWith(automatic: value)),
                         ),
+                        if (!_isPodcast)
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(l10n.downloadQueuedEpisodes),
+                            subtitle: Text(l10n.downloadQueuedEpisodesBody),
+                            value: settings.downloadQueued,
+                            onChanged: (value) => _update(
+                              settings.copyWith(downloadQueued: value),
+                            ),
+                          ),
                         _RuleDropdown<int>(
                           title: l10n.episodeLimit,
                           value: settings.episodeLimit,

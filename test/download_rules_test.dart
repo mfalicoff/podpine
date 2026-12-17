@@ -544,6 +544,91 @@ void main() {
     });
   });
 
+  group('download queued episodes', () {
+    Future<void> setQueuedRule({
+      bool downloadQueued = true,
+      bool automatic = false,
+      int episodeLimit = 3,
+    }) => database.setDownloadPreferences(
+      DownloadRuleSettings(
+        automatic: automatic,
+        episodeLimit: episodeLimit,
+        storageFloorBytes: 0,
+        downloadQueued: downloadQueued,
+      ).toGlobalCompanion(),
+    );
+
+    test('adding to Up Next downloads the episode', () async {
+      await database.upsertEpisodes([
+        _episode(11, DateTime.utc(2026, 8, 11)),
+        _episode(12, DateTime.utc(2026, 8, 12)),
+      ]);
+      await setQueuedRule();
+      final manager = _manager(database, files);
+      addTearDown(manager.dispose);
+      await manager.initialize();
+      expect(await database.downloadJobs(), isEmpty);
+
+      await database.addToQueue(11);
+
+      final job = await _waitForState(database, 11, DownloadState.completed);
+      expect(job.automatic, isTrue);
+      expect(await database.downloadJob(12), isNull);
+    });
+
+    test('nothing downloads with the setting off', () async {
+      await database.upsertEpisodes([_episode(11, DateTime.utc(2026, 8, 11))]);
+      await setQueuedRule(downloadQueued: false);
+      final manager = _manager(database, files);
+      addTearDown(manager.dispose);
+      await manager.initialize();
+
+      await database.addToQueue(11);
+      await manager.evaluateRules();
+
+      expect(await database.downloadJob(11), isNull);
+    });
+
+    test('queued episodes follow Wi-Fi only', () async {
+      await database.upsertEpisodes([_episode(11, DateTime.utc(2026, 8, 11))]);
+      await database.addToQueue(11);
+      await setQueuedRule();
+      final manager = _manager(
+        database,
+        files,
+        network: const _NetworkProbe([ConnectivityResult.mobile]),
+      );
+      addTearDown(manager.dispose);
+
+      await manager.initialize();
+
+      expect(await database.downloadJob(11), isNull);
+    });
+
+    test('the episode limit does not prune a queued episode', () async {
+      await database.upsertEpisodes([
+        _episode(11, DateTime.utc(2026, 8, 11)),
+        _episode(12, DateTime.utc(2026, 8, 12)),
+      ]);
+      await database.addToQueue(11);
+      await setQueuedRule(automatic: true, episodeLimit: 1);
+      final manager = _manager(database, files);
+      addTearDown(manager.dispose);
+
+      await manager.initialize();
+      await _waitForState(database, 11, DownloadState.completed);
+      await _waitForState(database, 12, DownloadState.completed);
+      await manager.evaluateRules();
+      expect(await database.downloadJob(11), isNotNull);
+
+      // Out of the queue, it is past the limit again.
+      await database.removeFromQueue(11);
+      await manager.evaluateRules();
+      expect(await database.downloadJob(11), isNull);
+      expect(await database.downloadJob(12), isNotNull);
+    });
+  });
+
   test('a saved playback position does not re-run the rules', () async {
     await database.upsertEpisodes([_episode(11, DateTime.utc(2026, 8, 11))]);
     await database.setDownloadPreferences(

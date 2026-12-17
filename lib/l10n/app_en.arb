@@ -220,6 +220,8 @@
   "useCustomRulesBody": "Turn this off to inherit the global download rules.",
   "downloadNewAutomatically": "Download new episodes automatically",
   "downloadNewAutomaticallyBody": "Keeps the newest unplayed episodes available offline.",
+  "downloadQueuedEpisodes": "Download queued episodes",
+  "downloadQueuedEpisodesBody": "Downloads every episode you add to Up Next, following each show's Wi-Fi, charging and storage rules.",
   "episodeLimit": "Episode limit",
   "wifiOnly": "Wi-Fi only",
   "wifiOnlyBody": "Automatic downloads wait for Wi-Fi or Ethernet.",

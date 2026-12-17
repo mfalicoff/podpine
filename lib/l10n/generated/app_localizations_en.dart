@@ -716,6 +716,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Keeps the newest unplayed episodes available offline.';
 
   @override
+  String get downloadQueuedEpisodes => 'Download queued episodes';
+
+  @override
+  String get downloadQueuedEpisodesBody =>
+      'Downloads every episode you add to Up Next, following each show\'s Wi-Fi, charging and storage rules.';
+
+  @override
   String get episodeLimit => 'Episode limit';
 
   @override

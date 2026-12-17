@@ -3229,6 +3229,21 @@ class $DownloadPreferenceRowsTable extends DownloadPreferenceRows
     requiredDuringInsert: false,
     defaultValue: const Constant(24),
   );
+  static const VerificationMeta _downloadQueuedMeta = const VerificationMeta(
+    'downloadQueued',
+  );
+  @override
+  late final GeneratedColumn<bool> downloadQueued = GeneratedColumn<bool>(
+    'download_queued',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("download_queued" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3239,6 +3254,7 @@ class $DownloadPreferenceRowsTable extends DownloadPreferenceRows
     storageFloorBytes,
     retention,
     retentionDelayHours,
+    downloadQueued,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3309,6 +3325,15 @@ class $DownloadPreferenceRowsTable extends DownloadPreferenceRows
         ),
       );
     }
+    if (data.containsKey('download_queued')) {
+      context.handle(
+        _downloadQueuedMeta,
+        downloadQueued.isAcceptableOrUnknown(
+          data['download_queued']!,
+          _downloadQueuedMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -3353,6 +3378,10 @@ class $DownloadPreferenceRowsTable extends DownloadPreferenceRows
         DriftSqlType.int,
         data['${effectivePrefix}retention_delay_hours'],
       )!,
+      downloadQueued: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}download_queued'],
+      )!,
     );
   }
 
@@ -3372,6 +3401,9 @@ class DownloadPreferenceRecord extends DataClass
   final int storageFloorBytes;
   final String retention;
   final int retentionDelayHours;
+
+  /// Download every episode in Up Next, whatever its show's rules select.
+  final bool downloadQueued;
   const DownloadPreferenceRecord({
     required this.id,
     required this.automatic,
@@ -3381,6 +3413,7 @@ class DownloadPreferenceRecord extends DataClass
     required this.storageFloorBytes,
     required this.retention,
     required this.retentionDelayHours,
+    required this.downloadQueued,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3393,6 +3426,7 @@ class DownloadPreferenceRecord extends DataClass
     map['storage_floor_bytes'] = Variable<int>(storageFloorBytes);
     map['retention'] = Variable<String>(retention);
     map['retention_delay_hours'] = Variable<int>(retentionDelayHours);
+    map['download_queued'] = Variable<bool>(downloadQueued);
     return map;
   }
 
@@ -3406,6 +3440,7 @@ class DownloadPreferenceRecord extends DataClass
       storageFloorBytes: Value(storageFloorBytes),
       retention: Value(retention),
       retentionDelayHours: Value(retentionDelayHours),
+      downloadQueued: Value(downloadQueued),
     );
   }
 
@@ -3425,6 +3460,7 @@ class DownloadPreferenceRecord extends DataClass
       retentionDelayHours: serializer.fromJson<int>(
         json['retentionDelayHours'],
       ),
+      downloadQueued: serializer.fromJson<bool>(json['downloadQueued']),
     );
   }
   @override
@@ -3439,6 +3475,7 @@ class DownloadPreferenceRecord extends DataClass
       'storageFloorBytes': serializer.toJson<int>(storageFloorBytes),
       'retention': serializer.toJson<String>(retention),
       'retentionDelayHours': serializer.toJson<int>(retentionDelayHours),
+      'downloadQueued': serializer.toJson<bool>(downloadQueued),
     };
   }
 
@@ -3451,6 +3488,7 @@ class DownloadPreferenceRecord extends DataClass
     int? storageFloorBytes,
     String? retention,
     int? retentionDelayHours,
+    bool? downloadQueued,
   }) => DownloadPreferenceRecord(
     id: id ?? this.id,
     automatic: automatic ?? this.automatic,
@@ -3460,6 +3498,7 @@ class DownloadPreferenceRecord extends DataClass
     storageFloorBytes: storageFloorBytes ?? this.storageFloorBytes,
     retention: retention ?? this.retention,
     retentionDelayHours: retentionDelayHours ?? this.retentionDelayHours,
+    downloadQueued: downloadQueued ?? this.downloadQueued,
   );
   DownloadPreferenceRecord copyWithCompanion(
     DownloadPreferenceRowsCompanion data,
@@ -3481,6 +3520,9 @@ class DownloadPreferenceRecord extends DataClass
       retentionDelayHours: data.retentionDelayHours.present
           ? data.retentionDelayHours.value
           : this.retentionDelayHours,
+      downloadQueued: data.downloadQueued.present
+          ? data.downloadQueued.value
+          : this.downloadQueued,
     );
   }
 
@@ -3494,7 +3536,8 @@ class DownloadPreferenceRecord extends DataClass
           ..write('chargingOnly: $chargingOnly, ')
           ..write('storageFloorBytes: $storageFloorBytes, ')
           ..write('retention: $retention, ')
-          ..write('retentionDelayHours: $retentionDelayHours')
+          ..write('retentionDelayHours: $retentionDelayHours, ')
+          ..write('downloadQueued: $downloadQueued')
           ..write(')'))
         .toString();
   }
@@ -3509,6 +3552,7 @@ class DownloadPreferenceRecord extends DataClass
     storageFloorBytes,
     retention,
     retentionDelayHours,
+    downloadQueued,
   );
   @override
   bool operator ==(Object other) =>
@@ -3521,7 +3565,8 @@ class DownloadPreferenceRecord extends DataClass
           other.chargingOnly == this.chargingOnly &&
           other.storageFloorBytes == this.storageFloorBytes &&
           other.retention == this.retention &&
-          other.retentionDelayHours == this.retentionDelayHours);
+          other.retentionDelayHours == this.retentionDelayHours &&
+          other.downloadQueued == this.downloadQueued);
 }
 
 class DownloadPreferenceRowsCompanion
@@ -3534,6 +3579,7 @@ class DownloadPreferenceRowsCompanion
   final Value<int> storageFloorBytes;
   final Value<String> retention;
   final Value<int> retentionDelayHours;
+  final Value<bool> downloadQueued;
   const DownloadPreferenceRowsCompanion({
     this.id = const Value.absent(),
     this.automatic = const Value.absent(),
@@ -3543,6 +3589,7 @@ class DownloadPreferenceRowsCompanion
     this.storageFloorBytes = const Value.absent(),
     this.retention = const Value.absent(),
     this.retentionDelayHours = const Value.absent(),
+    this.downloadQueued = const Value.absent(),
   });
   DownloadPreferenceRowsCompanion.insert({
     this.id = const Value.absent(),
@@ -3553,6 +3600,7 @@ class DownloadPreferenceRowsCompanion
     this.storageFloorBytes = const Value.absent(),
     this.retention = const Value.absent(),
     this.retentionDelayHours = const Value.absent(),
+    this.downloadQueued = const Value.absent(),
   });
   static Insertable<DownloadPreferenceRecord> custom({
     Expression<int>? id,
@@ -3563,6 +3611,7 @@ class DownloadPreferenceRowsCompanion
     Expression<int>? storageFloorBytes,
     Expression<String>? retention,
     Expression<int>? retentionDelayHours,
+    Expression<bool>? downloadQueued,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -3574,6 +3623,7 @@ class DownloadPreferenceRowsCompanion
       if (retention != null) 'retention': retention,
       if (retentionDelayHours != null)
         'retention_delay_hours': retentionDelayHours,
+      if (downloadQueued != null) 'download_queued': downloadQueued,
     });
   }
 
@@ -3586,6 +3636,7 @@ class DownloadPreferenceRowsCompanion
     Value<int>? storageFloorBytes,
     Value<String>? retention,
     Value<int>? retentionDelayHours,
+    Value<bool>? downloadQueued,
   }) {
     return DownloadPreferenceRowsCompanion(
       id: id ?? this.id,
@@ -3596,6 +3647,7 @@ class DownloadPreferenceRowsCompanion
       storageFloorBytes: storageFloorBytes ?? this.storageFloorBytes,
       retention: retention ?? this.retention,
       retentionDelayHours: retentionDelayHours ?? this.retentionDelayHours,
+      downloadQueued: downloadQueued ?? this.downloadQueued,
     );
   }
 
@@ -3626,6 +3678,9 @@ class DownloadPreferenceRowsCompanion
     if (retentionDelayHours.present) {
       map['retention_delay_hours'] = Variable<int>(retentionDelayHours.value);
     }
+    if (downloadQueued.present) {
+      map['download_queued'] = Variable<bool>(downloadQueued.value);
+    }
     return map;
   }
 
@@ -3639,7 +3694,8 @@ class DownloadPreferenceRowsCompanion
           ..write('chargingOnly: $chargingOnly, ')
           ..write('storageFloorBytes: $storageFloorBytes, ')
           ..write('retention: $retention, ')
-          ..write('retentionDelayHours: $retentionDelayHours')
+          ..write('retentionDelayHours: $retentionDelayHours, ')
+          ..write('downloadQueued: $downloadQueued')
           ..write(')'))
         .toString();
   }
@@ -10357,6 +10413,7 @@ typedef $$DownloadPreferenceRowsTableCreateCompanionBuilder =
       Value<int> storageFloorBytes,
       Value<String> retention,
       Value<int> retentionDelayHours,
+      Value<bool> downloadQueued,
     });
 typedef $$DownloadPreferenceRowsTableUpdateCompanionBuilder =
     DownloadPreferenceRowsCompanion Function({
@@ -10368,6 +10425,7 @@ typedef $$DownloadPreferenceRowsTableUpdateCompanionBuilder =
       Value<int> storageFloorBytes,
       Value<String> retention,
       Value<int> retentionDelayHours,
+      Value<bool> downloadQueued,
     });
 
 class $$DownloadPreferenceRowsTableFilterComposer
@@ -10416,6 +10474,11 @@ class $$DownloadPreferenceRowsTableFilterComposer
 
   ColumnFilters<int> get retentionDelayHours => $composableBuilder(
     column: $table.retentionDelayHours,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get downloadQueued => $composableBuilder(
+    column: $table.downloadQueued,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -10468,6 +10531,11 @@ class $$DownloadPreferenceRowsTableOrderingComposer
     column: $table.retentionDelayHours,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get downloadQueued => $composableBuilder(
+    column: $table.downloadQueued,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$DownloadPreferenceRowsTableAnnotationComposer
@@ -10508,6 +10576,11 @@ class $$DownloadPreferenceRowsTableAnnotationComposer
 
   GeneratedColumn<int> get retentionDelayHours => $composableBuilder(
     column: $table.retentionDelayHours,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get downloadQueued => $composableBuilder(
+    column: $table.downloadQueued,
     builder: (column) => column,
   );
 }
@@ -10566,6 +10639,7 @@ class $$DownloadPreferenceRowsTableTableManager
                 Value<int> storageFloorBytes = const Value.absent(),
                 Value<String> retention = const Value.absent(),
                 Value<int> retentionDelayHours = const Value.absent(),
+                Value<bool> downloadQueued = const Value.absent(),
               }) => DownloadPreferenceRowsCompanion(
                 id: id,
                 automatic: automatic,
@@ -10575,6 +10649,7 @@ class $$DownloadPreferenceRowsTableTableManager
                 storageFloorBytes: storageFloorBytes,
                 retention: retention,
                 retentionDelayHours: retentionDelayHours,
+                downloadQueued: downloadQueued,
               ),
           createCompanionCallback:
               ({
@@ -10586,6 +10661,7 @@ class $$DownloadPreferenceRowsTableTableManager
                 Value<int> storageFloorBytes = const Value.absent(),
                 Value<String> retention = const Value.absent(),
                 Value<int> retentionDelayHours = const Value.absent(),
+                Value<bool> downloadQueued = const Value.absent(),
               }) => DownloadPreferenceRowsCompanion.insert(
                 id: id,
                 automatic: automatic,
@@ -10595,6 +10671,7 @@ class $$DownloadPreferenceRowsTableTableManager
                 storageFloorBytes: storageFloorBytes,
                 retention: retention,
                 retentionDelayHours: retentionDelayHours,
+                downloadQueued: downloadQueued,
               ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))

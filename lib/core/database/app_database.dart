@@ -110,6 +110,10 @@ class DownloadPreferenceRows extends Table {
   IntColumn get retentionDelayHours =>
       integer().withDefault(const Constant(24))();
 
+  /// Download every episode in Up Next, whatever its show's rules select.
+  BoolColumn get downloadQueued =>
+      boolean().withDefault(const Constant(false))();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 }
@@ -294,7 +298,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => 14;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -397,6 +401,15 @@ class AppDatabase extends _$AppDatabase {
           await _hasTable('download_job_rows') &&
           !await _hasColumn('download_job_rows', 'silence_map')) {
         await migrator.addColumn(downloadJobRows, downloadJobRows.silenceMap);
+      }
+      // Databases before v10 got the table, column included, above.
+      if (from < 14 &&
+          await _hasTable('download_preference_rows') &&
+          !await _hasColumn('download_preference_rows', 'download_queued')) {
+        await migrator.addColumn(
+          downloadPreferenceRows,
+          downloadPreferenceRows.downloadQueued,
+        );
       }
     },
   );
@@ -827,6 +840,21 @@ class AppDatabase extends _$AppDatabase {
         podcastRows,
       )..where((row) => row.id.equals(podcastId))).go();
     });
+  }
+
+  /// The ids in Up Next, in order; emits only when they change.
+  Stream<List<int>> watchQueueEpisodeIds() =>
+      (select(queueRows)..orderBy([(row) => OrderingTerm.asc(row.sortKey)]))
+          .watch()
+          .map((rows) => [for (final row in rows) row.episodeId])
+          .distinct(_sameIds);
+
+  static bool _sameIds(List<int> a, List<int> b) {
+    if (a.length != b.length) return false;
+    for (var index = 0; index < a.length; index++) {
+      if (a[index] != b[index]) return false;
+    }
+    return true;
   }
 
   Stream<List<EpisodeRecord>> watchQueue() {

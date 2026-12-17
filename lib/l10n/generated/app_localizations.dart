@@ -1288,6 +1288,18 @@ abstract class AppLocalizations {
   /// **'Keeps the newest unplayed episodes available offline.'**
   String get downloadNewAutomaticallyBody;
 
+  /// No description provided for @downloadQueuedEpisodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Download queued episodes'**
+  String get downloadQueuedEpisodes;
+
+  /// No description provided for @downloadQueuedEpisodesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads every episode you add to Up Next, following each show\'s Wi-Fi, charging and storage rules.'**
+  String get downloadQueuedEpisodesBody;
+
   /// No description provided for @episodeLimit.
   ///
   /// In en, this message translates to:

@@ -23,6 +23,7 @@ class DownloadRuleSettings {
     this.storageFloorBytes = 500 * 1024 * 1024,
     this.retention = PlayedDownloadRetention.never,
     this.retentionDelayHours = 24,
+    this.downloadQueued = false,
   });
 
   final bool automatic;
@@ -33,6 +34,11 @@ class DownloadRuleSettings {
   final PlayedDownloadRetention retention;
   final int retentionDelayHours;
 
+  /// Download everything in Up Next. Global only: a show's own rules do not
+  /// carry it, and a queued episode follows its show's network, charging
+  /// and storage limits.
+  final bool downloadQueued;
+
   DownloadRuleSettings copyWith({
     bool? automatic,
     int? episodeLimit,
@@ -41,6 +47,7 @@ class DownloadRuleSettings {
     int? storageFloorBytes,
     PlayedDownloadRetention? retention,
     int? retentionDelayHours,
+    bool? downloadQueued,
   }) => DownloadRuleSettings(
     automatic: automatic ?? this.automatic,
     episodeLimit: episodeLimit ?? this.episodeLimit,
@@ -49,6 +56,7 @@ class DownloadRuleSettings {
     storageFloorBytes: storageFloorBytes ?? this.storageFloorBytes,
     retention: retention ?? this.retention,
     retentionDelayHours: retentionDelayHours ?? this.retentionDelayHours,
+    downloadQueued: downloadQueued ?? this.downloadQueued,
   );
 
   DownloadPreferenceRowsCompanion toGlobalCompanion() =>
@@ -63,6 +71,7 @@ class DownloadRuleSettings {
         ),
         retention: Value(retention.name),
         retentionDelayHours: Value(retentionDelayHours.clamp(1, 24 * 365)),
+        downloadQueued: Value(downloadQueued),
       );
 
   PodcastDownloadOverrideRowsCompanion toPodcastCompanion(int podcastId) =>
@@ -90,6 +99,7 @@ extension DownloadPreferenceSettings on DownloadPreferenceRecord {
     storageFloorBytes: storageFloorBytes,
     retention: PlayedDownloadRetention.parse(retention),
     retentionDelayHours: retentionDelayHours,
+    downloadQueued: downloadQueued,
   );
 }
 
