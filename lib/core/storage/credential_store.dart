@@ -29,33 +29,36 @@ class CredentialStore {
     final session = _parse(await _storage.readAll(iOptions: _ios));
     if (session != null) return session;
     // Sessions saved before the accessibility change are only found with the
-    // old (default) options. Move them over once.
+    // old (default) options. Move them over once; [write] replaces the old
+    // items. A failed move still returns the session so the user stays in.
     final legacy = _parse(await _storage.readAll());
     if (legacy != null) {
-      await write(legacy);
-      await _storage.deleteAll();
+      try {
+        await write(legacy);
+      } catch (_) {}
     }
     return legacy;
   }
 
+  /// The keychain keys an item by service and account, not accessibility,
+  /// and the plugin only looks for an existing item with the same
+  /// accessibility. So an item saved with other options is never updated:
+  /// adding beside it fails with "already in keychain". Deleting first (the
+  /// plugin's delete ignores accessibility) clears whatever is there.
   Future<void> write(StoredSession session) async {
-    await _storage.write(
-      key: _serverKey,
-      value: session.serverUrl,
-      iOptions: _ios,
-    );
-    await _storage.write(key: _apiKey, value: session.apiKey, iOptions: _ios);
-    await _storage.write(
-      key: _userKey,
-      value: '${session.userId}',
-      iOptions: _ios,
-    );
+    await _put(_serverKey, session.serverUrl);
+    await _put(_apiKey, session.apiKey);
+    await _put(_userKey, '${session.userId}');
   }
 
-  Future<void> clear() async {
-    await _storage.deleteAll(iOptions: _ios);
-    await _storage.deleteAll();
+  Future<void> _put(String key, String value) async {
+    await _storage.delete(key: key, iOptions: _ios);
+    await _storage.write(key: key, value: value, iOptions: _ios);
   }
+
+  /// The plugin's deleteAll ignores accessibility, so this removes items
+  /// saved with any options.
+  Future<void> clear() => _storage.deleteAll(iOptions: _ios);
 
   static StoredSession? _parse(Map<String, String> values) {
     final server = values[_serverKey];
