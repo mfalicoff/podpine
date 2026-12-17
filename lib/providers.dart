@@ -55,6 +55,12 @@ final podcastLatestEpisodeDatesProvider = StreamProvider<Map<int, DateTime>>(
   (ref) => ref.watch(databaseProvider).watchPodcastLatestEpisodeDates(),
 );
 
+final podcastLatestUnplayedEpisodeDatesProvider =
+    StreamProvider<Map<int, DateTime>>(
+      (ref) =>
+          ref.watch(databaseProvider).watchPodcastLatestUnplayedEpisodeDates(),
+    );
+
 final libraryPreferencesProvider = StreamProvider<LibraryPreferences>(
   (ref) => ref.watch(databaseProvider).watchLibraryPreferences(),
 );

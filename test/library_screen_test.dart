@@ -42,6 +42,40 @@ void main() {
     },
   );
 
+  test('latest unplayed dates skip played episodes', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    // Drift reads dates back in local time.
+    Future<Map<int, DateTime>> latestUnplayed() async => {
+      for (final entry
+          in (await database.watchPodcastLatestUnplayedEpisodeDates().first)
+              .entries)
+        entry.key: entry.value.toUtc(),
+    };
+    await _seedLibrary(database);
+    await database.upsertEpisodes([
+      _episode(
+        73,
+        7,
+        'Test Cast',
+        'Newest',
+        publishedAt: DateTime.utc(2026, 9),
+      ),
+    ]);
+
+    expect(await latestUnplayed(), {
+      7: DateTime.utc(2026, 9),
+      8: DateTime.utc(2026, 8, 10),
+    });
+
+    await database.setCompleted(73, true);
+    expect((await latestUnplayed())[7], DateTime.utc(2026, 8, 10));
+
+    await database.setCompleted(71, true);
+    await database.setCompleted(72, true);
+    expect(await latestUnplayed(), {8: DateTime.utc(2026, 8, 10)});
+  });
+
   testWidgets('library can resize artwork, create folders, and move podcasts', (
     tester,
   ) async {
@@ -135,12 +169,13 @@ EpisodeRowsCompanion _episode(
   int id,
   int podcastId,
   String podcastTitle,
-  String title,
-) => EpisodeRowsCompanion.insert(
+  String title, {
+  DateTime? publishedAt,
+}) => EpisodeRowsCompanion.insert(
   id: Value(id),
   podcastId: podcastId,
   podcastTitle: podcastTitle,
   title: title,
-  publishedAt: DateTime.utc(2026, 8, 10),
+  publishedAt: publishedAt ?? DateTime.utc(2026, 8, 10),
   updatedAt: DateTime.utc(2026, 8, 10),
 );

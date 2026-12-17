@@ -20,12 +20,17 @@ enum LibraryArtworkSize {
 enum LibrarySort {
   title,
   latest,
-  unplayed;
+  unplayed,
+
+  /// By each show's newest episode not yet played, so shows with something
+  /// new to hear come first.
+  latestUnplayed;
 
   String label(AppLocalizations l10n) => switch (this) {
     LibrarySort.title => l10n.sortTitle,
     LibrarySort.latest => l10n.sortLatestEpisode,
     LibrarySort.unplayed => l10n.sortMostUnplayed,
+    LibrarySort.latestUnplayed => l10n.sortLatestUnplayed,
   };
 
   static LibrarySort parse(String? value) => values.firstWhere(
@@ -39,19 +44,20 @@ enum LibrarySort {
     required int Function(T podcast) id,
     required String Function(T podcast) title,
     Map<int, DateTime> latestEpisodes = const {},
+    Map<int, DateTime> latestUnplayedEpisodes = const {},
     Map<int, int> unplayedCounts = const {},
   }) {
     int byTitle(T a, T b) =>
         title(a).toLowerCase().compareTo(title(b).toLowerCase());
     final epoch = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+    int Function(T, T) newestFirst(Map<int, DateTime> dates) => (T a, T b) {
+      final result = (dates[id(b)] ?? epoch).compareTo(dates[id(a)] ?? epoch);
+      return result != 0 ? result : byTitle(a, b);
+    };
     final compare = switch (this) {
       LibrarySort.title => byTitle,
-      LibrarySort.latest => (T a, T b) {
-        final result = (latestEpisodes[id(b)] ?? epoch).compareTo(
-          latestEpisodes[id(a)] ?? epoch,
-        );
-        return result != 0 ? result : byTitle(a, b);
-      },
+      LibrarySort.latest => newestFirst(latestEpisodes),
+      LibrarySort.latestUnplayed => newestFirst(latestUnplayedEpisodes),
       LibrarySort.unplayed => (T a, T b) {
         final result = (unplayedCounts[id(b)] ?? 0).compareTo(
           unplayedCounts[id(a)] ?? 0,

@@ -1756,6 +1756,12 @@ abstract class AppLocalizations {
   /// **'Most unplayed'**
   String get sortMostUnplayed;
 
+  /// No description provided for @sortLatestUnplayed.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest unplayed'**
+  String get sortLatestUnplayed;
+
   /// No description provided for @sortLibrary.
   ///
   /// In en, this message translates to:

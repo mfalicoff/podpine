@@ -461,6 +461,22 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
+  /// Each podcast's newest episode not marked played. Shows with every
+  /// episode played are left out.
+  Stream<Map<int, DateTime>> watchPodcastLatestUnplayedEpisodeDates() {
+    final latest = episodeRows.publishedAt.max();
+    final query = selectOnly(episodeRows)
+      ..addColumns([episodeRows.podcastId, latest])
+      ..where(episodeRows.completed.equals(false))
+      ..groupBy([episodeRows.podcastId]);
+    return query.watch().map(
+      (rows) => {
+        for (final row in rows)
+          row.read(episodeRows.podcastId)!: ?row.read(latest),
+      },
+    );
+  }
+
   Future<void> setLibraryArtworkSize(LibraryArtworkSize size) =>
       into(libraryPreferenceRows).insertOnConflictUpdate(
         LibraryPreferenceRowsCompanion.insert(

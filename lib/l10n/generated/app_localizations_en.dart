@@ -1010,6 +1010,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sortMostUnplayed => 'Most unplayed';
 
   @override
+  String get sortLatestUnplayed => 'Latest unplayed';
+
+  @override
   String get sortLibrary => 'Sort library';
 
   @override

@@ -44,6 +44,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final latestEpisodes =
         ref.watch(podcastLatestEpisodeDatesProvider).valueOrNull ??
         const <int, DateTime>{};
+    final latestUnplayedEpisodes =
+        ref.watch(podcastLatestUnplayedEpisodeDatesProvider).valueOrNull ??
+        const <int, DateTime>{};
 
     return SafeArea(
       child: CustomScrollView(
@@ -123,6 +126,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 id: (podcast) => podcast.id,
                 title: (podcast) => podcast.title,
                 latestEpisodes: latestEpisodes,
+                latestUnplayedEpisodes: latestUnplayedEpisodes,
                 unplayedCounts: unplayedCounts,
               ),
               preferences: preferences,

@@ -6,6 +6,7 @@ void main() {
   List<String> order(
     LibrarySort sort, {
     Map<int, DateTime> latest = const {},
+    Map<int, DateTime> latestUnplayed = const {},
     Map<int, int> unplayed = const {},
   }) => sort
       .apply(
@@ -13,6 +14,7 @@ void main() {
         id: (show) => show.$1,
         title: (show) => show.$2,
         latestEpisodes: latest,
+        latestUnplayedEpisodes: latestUnplayed,
         unplayedCounts: unplayed,
       )
       .map((show) => show.$2)
@@ -40,8 +42,24 @@ void main() {
     ]);
   });
 
+  test('latest unplayed ignores played episodes; fully played shows last', () {
+    expect(
+      order(
+        LibrarySort.latestUnplayed,
+        // Banana has the newest episode overall, but it has been played.
+        latest: {1: DateTime.utc(2026, 12, 16), 3: DateTime.utc(2026, 12, 14)},
+        latestUnplayed: {
+          1: DateTime.utc(2026, 12, 1),
+          3: DateTime.utc(2026, 12, 14),
+        },
+      ),
+      ['cherry', 'banana', 'Apple'],
+    );
+  });
+
   test('unknown stored values fall back to A–Z', () {
     expect(LibrarySort.parse('nonsense'), LibrarySort.title);
     expect(LibrarySort.parse('latest'), LibrarySort.latest);
+    expect(LibrarySort.parse('latestUnplayed'), LibrarySort.latestUnplayed);
   });
 }
