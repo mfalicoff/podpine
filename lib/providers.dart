@@ -78,7 +78,10 @@ final episodesProvider = StreamProvider<List<EpisodeRecord>>(
 );
 
 final downloadManagerProvider = ChangeNotifierProvider<DownloadManager>((ref) {
-  final app = ref.watch(appControllerProvider);
+  // Read, not watched: the app controller notifies on every refresh and
+  // sync, and rebuilding the manager then forgot the downloads directory,
+  // so the player swapped downloaded episodes to streams mid-playback.
+  final app = ref.read(appControllerProvider);
   final manager = DownloadManager(
     ref.watch(databaseProvider),
     onDownloadedChanged: app.setDownloaded,
