@@ -232,12 +232,6 @@ abstract class AppLocalizations {
   /// **'Skip silence'**
   String get skipSilence;
 
-  /// No description provided for @recommendedNaturalSpeech.
-  ///
-  /// In en, this message translates to:
-  /// **'Recommended for natural speech'**
-  String get recommendedNaturalSpeech;
-
   /// No description provided for @onlyForPodcast.
   ///
   /// In en, this message translates to:
@@ -1888,23 +1882,11 @@ abstract class AppLocalizations {
   /// **'Off'**
   String get silenceOff;
 
-  /// No description provided for @silenceConservative.
+  /// No description provided for @silenceOn.
   ///
   /// In en, this message translates to:
-  /// **'Conservative'**
-  String get silenceConservative;
-
-  /// No description provided for @silenceModerate.
-  ///
-  /// In en, this message translates to:
-  /// **'Moderate'**
-  String get silenceModerate;
-
-  /// No description provided for @silenceAggressive.
-  ///
-  /// In en, this message translates to:
-  /// **'Aggressive'**
-  String get silenceAggressive;
+  /// **'On'**
+  String get silenceOn;
 
   /// No description provided for @silenceSkippingOff.
   ///
@@ -1915,14 +1897,8 @@ abstract class AppLocalizations {
   /// No description provided for @silenceSkippingDemo.
   ///
   /// In en, this message translates to:
-  /// **'{strength} silence skipping is selected (demo playback).'**
-  String silenceSkippingDemo(String strength);
-
-  /// No description provided for @silenceSkippingUnsupported.
-  ///
-  /// In en, this message translates to:
-  /// **'{strength} selected; native silence skipping is unavailable on this platform.'**
-  String silenceSkippingUnsupported(String strength);
+  /// **'Silence skipping is on (demo playback).'**
+  String get silenceSkippingDemo;
 
   /// No description provided for @silenceSkippingFailed.
   ///
@@ -1930,11 +1906,71 @@ abstract class AppLocalizations {
   /// **'Silence skipping could not be enabled: {error}'**
   String silenceSkippingFailed(String error);
 
-  /// No description provided for @silenceSkippingActive.
+  /// No description provided for @silenceSkippingDownloaded.
   ///
   /// In en, this message translates to:
-  /// **'{strength} mode uses the platform speech-safe silence detector.'**
-  String silenceSkippingActive(String strength);
+  /// **'Skipping silences in this download.'**
+  String get silenceSkippingDownloaded;
+
+  /// No description provided for @silenceSkippingScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Finding the silences in this download…'**
+  String get silenceSkippingScanning;
+
+  /// No description provided for @silenceSkippingScanFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'This download couldn\'t be scanned, so its silences aren\'t skipped.'**
+  String get silenceSkippingScanFailed;
+
+  /// No description provided for @silenceSkippingStreaming.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipping silences as it streams. Downloaded episodes skip them using less battery.'**
+  String get silenceSkippingStreaming;
+
+  /// No description provided for @silenceSkippingStreamingPowerSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipping silences as it streams, except while power-saving audio is in use. Downloaded episodes always skip them.'**
+  String get silenceSkippingStreamingPowerSaving;
+
+  /// No description provided for @silenceSkippingNeedsDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Silences are skipped in downloaded episodes. Download this one to skip its silences.'**
+  String get silenceSkippingNeedsDownload;
+
+  /// No description provided for @skipSilenceDownloadsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads are scanned once for silences, then skipped with almost no battery cost.'**
+  String get skipSilenceDownloadsNote;
+
+  /// No description provided for @playbackSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback'**
+  String get playbackSection;
+
+  /// No description provided for @powerSavingAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Power-saving audio'**
+  String get powerSavingAudio;
+
+  /// No description provided for @powerSavingAudioBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Lets the phone\'s audio chip play episodes so the processor can sleep. Turn it off if playback stutters or skips. While it\'s in use, streamed episodes can\'t skip silences; downloaded ones still can.'**
+  String get powerSavingAudioBody;
+
+  /// No description provided for @powerSavingAudioRestart.
+  ///
+  /// In en, this message translates to:
+  /// **'Takes effect the next time Podpine starts.'**
+  String get powerSavingAudioRestart;
 
   /// No description provided for @episodeCouldNotPlay.
   ///

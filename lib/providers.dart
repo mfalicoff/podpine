@@ -16,6 +16,10 @@ final audioHandlerProvider = Provider<AudioHandler>(
   (ref) => throw StateError('Audio service was not initialized.'),
 );
 
+/// Whether the audio player was built with power-saving audio (Android
+/// offload) at launch. The setting itself can change since; this cannot.
+final powerSavingAudioInUseProvider = Provider<bool>((ref) => false);
+
 final databaseProvider = Provider<AppDatabase>((ref) {
   final database = AppDatabase();
   ref.onDispose(database.close);
@@ -105,6 +109,7 @@ final playerControllerProvider = ChangeNotifierProvider<PlayerController>((
     recordProgress: (episode, position) => ref
         .read(appControllerProvider)
         .recordPosition(episode, position, periodic: true),
+    powerSavingAudio: ref.watch(powerSavingAudioInUseProvider),
   );
   final app = ref.read(appControllerProvider);
   int? activeEpisodeId() => controller.current?.id;

@@ -508,23 +508,15 @@ class _FullPlayer extends ConsumerWidget {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              RadioGroup<SkipSilenceStrength>(
-                groupValue: selected,
-                onChanged: (value) =>
-                    setState(() => selected = value ?? selected),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final strength in SkipSilenceStrength.values)
-                      RadioListTile<SkipSilenceStrength>(
-                        contentPadding: EdgeInsets.zero,
-                        value: strength,
-                        title: Text(strength.label),
-                        subtitle: strength == SkipSilenceStrength.conservative
-                            ? Text(context.l10n.recommendedNaturalSpeech)
-                            : null,
-                      ),
-                  ],
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: selected == SkipSilenceStrength.enabled,
+                title: Text(context.l10n.skipSilence),
+                subtitle: Text(context.l10n.skipSilenceDownloadsNote),
+                onChanged: (value) => setState(
+                  () => selected = value
+                      ? SkipSilenceStrength.enabled
+                      : SkipSilenceStrength.off,
                 ),
               ),
               CheckboxListTile(

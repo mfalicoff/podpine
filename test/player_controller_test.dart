@@ -8,7 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:podpine/core/database/app_database.dart';
 import 'package:podpine/features/player/player_controller.dart';
 import 'package:podpine/features/player/playback_options.dart';
+import 'package:podpine/features/player/audio_level_scanner.dart';
 import 'package:podpine/features/player/podpine_audio_handler.dart';
+import 'package:podpine/features/player/silence_map.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -857,14 +859,14 @@ void main() {
     await database.setGlobalPlaybackPreferences(
       const PlaybackPreferences(
         speed: 1.25,
-        skipSilence: SkipSilenceStrength.conservative,
+        skipSilence: SkipSilenceStrength.off,
       ),
     );
     await database.setPodcastPlaybackOverride(
       episode.podcastId,
       const PodcastPlaybackOverride(
         speed: 1.75,
-        skipSilence: SkipSilenceStrength.moderate,
+        skipSilence: SkipSilenceStrength.enabled,
       ),
     );
 
@@ -883,16 +885,16 @@ void main() {
     await pumpEventQueue();
 
     expect(controller.speed, 1.75);
-    expect(controller.skipSilence, SkipSilenceStrength.moderate);
+    expect(controller.skipSilence, SkipSilenceStrength.enabled);
     expect(controller.hasPodcastSpeedOverride, isTrue);
     expect(handler.speedCalls, contains(1.75));
-    expect(handler.customActions, contains('setSkipSilence:moderate'));
+    expect(handler.customActions, contains('setSkipSilence:enabled'));
     expect(
       handler.commands.indexOf('speed:1.75'),
       lessThan(handler.commands.indexOf('play')),
     );
     expect(
-      handler.commands.indexOf('setSkipSilence:moderate'),
+      handler.commands.indexOf('setSkipSilence:enabled'),
       lessThan(handler.commands.indexOf('play')),
     );
   });
@@ -916,24 +918,21 @@ void main() {
     await controller.playEpisode(episode);
 
     await controller.setSpeed(1.4);
-    await controller.setSkipSilence(SkipSilenceStrength.conservative);
+    await controller.setSkipSilence(SkipSilenceStrength.enabled);
     await controller.setSpeed(2.05, forPodcast: true);
-    await controller.setSkipSilence(
-      SkipSilenceStrength.aggressive,
-      forPodcast: true,
-    );
+    await controller.setSkipSilence(SkipSilenceStrength.off, forPodcast: true);
 
     final global = await database.playbackPreferences();
     final override = (await database.podcastPlaybackOverrides())[7];
     expect(global.speed, 1.4);
-    expect(global.skipSilence, SkipSilenceStrength.conservative);
+    expect(global.skipSilence, SkipSilenceStrength.enabled);
     expect(override?.speed, 2.05);
-    expect(override?.skipSilence, SkipSilenceStrength.aggressive);
+    expect(override?.skipSilence, SkipSilenceStrength.off);
 
     await controller.clearPodcastSpeedOverride();
     await controller.clearPodcastSkipSilenceOverride();
     expect(controller.speed, 1.4);
-    expect(controller.skipSilence, SkipSilenceStrength.conservative);
+    expect(controller.skipSilence, SkipSilenceStrength.enabled);
     expect(await database.podcastPlaybackOverrides(), isEmpty);
   });
 
@@ -1054,6 +1053,72 @@ void main() {
     controller.didChangeAppLifecycleState(AppLifecycleState.resumed);
     await controller.setSleepTimer(const Duration(minutes: 5));
     expect(controller.tickInterval, const Duration(seconds: 1));
+  });
+
+  test('a downloaded episode is scanned for silences once', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    final handler = _RecordingAudioHandler();
+    final episode = _episode(1, title: 'Downloaded');
+    await database.into(database.podcastRows).insert(_podcast);
+    await database.into(database.episodeRows).insert(episode);
+    await database.setGlobalPlaybackPreferences(
+      const PlaybackPreferences(skipSilence: SkipSilenceStrength.enabled),
+    );
+    await database.upsertDownloadJob(
+      DownloadJobRowsCompanion.insert(
+        episodeId: const Value(1),
+        sourceUrl: episode.audioUrl,
+        filePath: '/downloads/one.mp3',
+        partialPath: '/downloads/one.mp3.part',
+        state: 'completed',
+        createdAt: DateTime.utc(2026, 8, 10),
+        updatedAt: DateTime.utc(2026, 8, 10),
+      ),
+    );
+    final scanner = _FakeLevelScanner(
+      Uint8List.fromList([
+        for (var i = 0; i < 20; i++) ...[...List.filled(30, 70), 60, 60],
+        ...List.filled(150, 10),
+        for (var i = 0; i < 20; i++) ...[...List.filled(30, 70), 60, 60],
+      ]),
+    );
+    final controller = PlayerController(
+      database,
+      handler,
+      (_, _) async {},
+      (_, _) async {},
+      levelScanner: scanner,
+    );
+    addTearDown(() {
+      controller.dispose();
+      return database.close();
+    });
+    controller.syncDownloadJobs(await database.downloadJobs());
+
+    await controller.playEpisode(episode);
+    await controller.silenceScansSettled;
+
+    expect(scanner.paths, ['/downloads/one.mp3']);
+    final stored = SilenceMap.decode(await database.silenceMapFor(1));
+    expect(stored?.ranges, hasLength(1));
+    expect(
+      handler.customActions,
+      contains('$setSilenceMapAction:1=${stored!.toFlatList()}'),
+    );
+
+    // Another session reads the saved map instead of scanning again.
+    final later = PlayerController(
+      database,
+      handler,
+      (_, _) async {},
+      (_, _) async {},
+      levelScanner: scanner,
+    );
+    addTearDown(later.dispose);
+    later.syncDownloadJobs(await database.downloadJobs());
+    await later.playEpisode(episode);
+    await later.silenceScansSettled;
+    expect(scanner.paths, hasLength(1));
   });
 }
 
@@ -1192,6 +1257,8 @@ class _RecordingAudioHandler extends BaseAudioHandler {
     final Object? value;
     if (name == setSkipSilenceAction) {
       value = extras?['strength'];
+    } else if (name == setSilenceMapAction) {
+      value = '${extras?['episodeId']}=${extras?['ranges']}';
     } else if (extras?['endOfEpisode'] == true) {
       value = 'end';
     } else {
@@ -1202,8 +1269,7 @@ class _RecordingAudioHandler extends BaseAudioHandler {
     if (name == setSkipSilenceAction) {
       return <String, dynamic>{
         'strength': value,
-        'enabled': value != 'off',
-        'supported': true,
+        'mode': value == 'off' ? 'off' : 'native',
       };
     }
     return null;
@@ -1217,5 +1283,18 @@ class _RecordingAudioHandler extends BaseAudioHandler {
   @override
   Future<void> skipToNext() async {
     nextCalls++;
+  }
+}
+
+class _FakeLevelScanner implements AudioLevelScanner {
+  _FakeLevelScanner(this.levels);
+
+  final Uint8List levels;
+  final paths = <String>[];
+
+  @override
+  Future<Uint8List?> scanLevels(String path) async {
+    paths.add(path);
+    return levels;
   }
 }

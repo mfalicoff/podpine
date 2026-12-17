@@ -4,7 +4,7 @@ import 'package:podpine/core/database/app_database.dart';
 import 'package:podpine/features/library/library_models.dart';
 
 void main() {
-  test('v1 database upgrades to v12 without losing user data', () async {
+  test('v1 database upgrades to v13 without losing user data', () async {
     final executor = NativeDatabase.memory(
       setup: (database) {
         database.execute('''
@@ -92,7 +92,7 @@ void main() {
     final database = AppDatabase(executor);
     addTearDown(database.close);
 
-    // Opening the first typed query runs every migration from v1 through v12.
+    // Opening the first typed query runs every migration from v1 through v13.
     final episode = await database.episodeById(73);
     final podcast = await database.podcastById(41);
     final queue = await database.watchQueue().first;
@@ -106,7 +106,7 @@ void main() {
         .customSelect('PRAGMA user_version')
         .getSingle();
 
-    expect(schemaVersion.data['user_version'], 12);
+    expect(schemaVersion.data['user_version'], 13);
     expect(podcast?.title, 'Existing podcast');
     expect(podcast?.author, 'Existing author');
     expect(podcast?.feedUrl, 'https://fixtures.invalid/feed.xml');

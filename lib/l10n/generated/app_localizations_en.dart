@@ -80,9 +80,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get skipSilence => 'Skip silence';
 
   @override
-  String get recommendedNaturalSpeech => 'Recommended for natural speech';
-
-  @override
   String onlyForPodcast(String podcast) {
     return 'Only for $podcast';
   }
@@ -1097,26 +1094,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get silenceOff => 'Off';
 
   @override
-  String get silenceConservative => 'Conservative';
-
-  @override
-  String get silenceModerate => 'Moderate';
-
-  @override
-  String get silenceAggressive => 'Aggressive';
+  String get silenceOn => 'On';
 
   @override
   String get silenceSkippingOff => 'Silence skipping is off.';
 
   @override
-  String silenceSkippingDemo(String strength) {
-    return '$strength silence skipping is selected (demo playback).';
-  }
-
-  @override
-  String silenceSkippingUnsupported(String strength) {
-    return '$strength selected; native silence skipping is unavailable on this platform.';
-  }
+  String get silenceSkippingDemo => 'Silence skipping is on (demo playback).';
 
   @override
   String silenceSkippingFailed(String error) {
@@ -1124,9 +1108,45 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String silenceSkippingActive(String strength) {
-    return '$strength mode uses the platform speech-safe silence detector.';
-  }
+  String get silenceSkippingDownloaded => 'Skipping silences in this download.';
+
+  @override
+  String get silenceSkippingScanning =>
+      'Finding the silences in this download…';
+
+  @override
+  String get silenceSkippingScanFailed =>
+      'This download couldn\'t be scanned, so its silences aren\'t skipped.';
+
+  @override
+  String get silenceSkippingStreaming =>
+      'Skipping silences as it streams. Downloaded episodes skip them using less battery.';
+
+  @override
+  String get silenceSkippingStreamingPowerSaving =>
+      'Skipping silences as it streams, except while power-saving audio is in use. Downloaded episodes always skip them.';
+
+  @override
+  String get silenceSkippingNeedsDownload =>
+      'Silences are skipped in downloaded episodes. Download this one to skip its silences.';
+
+  @override
+  String get skipSilenceDownloadsNote =>
+      'Downloads are scanned once for silences, then skipped with almost no battery cost.';
+
+  @override
+  String get playbackSection => 'Playback';
+
+  @override
+  String get powerSavingAudio => 'Power-saving audio';
+
+  @override
+  String get powerSavingAudioBody =>
+      'Lets the phone\'s audio chip play episodes so the processor can sleep. Turn it off if playback stutters or skips. While it\'s in use, streamed episodes can\'t skip silences; downloaded ones still can.';
+
+  @override
+  String get powerSavingAudioRestart =>
+      'Takes effect the next time Podpine starts.';
 
   @override
   String get episodeCouldNotPlay => 'This episode could not be played.';

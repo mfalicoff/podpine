@@ -774,6 +774,8 @@ class DownloadManager extends ChangeNotifier {
       job.episodeId,
       DownloadJobRowsCompanion(
         state: Value(DownloadState.completed.name),
+        // A new file: any silence map was for the one it replaced.
+        silenceMap: const Value(null),
         bytesDownloaded: Value(actualLength),
         totalBytes: Value(expected ?? actualLength),
         error: const Value(null),

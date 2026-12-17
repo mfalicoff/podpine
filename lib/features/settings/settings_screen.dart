@@ -66,6 +66,18 @@ class SettingsScreen extends ConsumerWidget {
             value: themeLabel.toUpperCase(),
             onTap: () => _showThemeDialog(context, ref),
           ),
+          if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) ...[
+            SectionHeading(l10n.playbackSection),
+            _Row(
+              label: l10n.powerSavingAudio,
+              value:
+                  (preferences.powerSavingAudio
+                          ? l10n.silenceOn
+                          : l10n.silenceOff)
+                      .toUpperCase(),
+              onTap: () => _showPowerSavingDialog(context, ref),
+            ),
+          ],
           SectionHeading(l10n.downloadsSection),
           _Row(
             label: l10n.automaticDownloadSettings,
@@ -99,6 +111,46 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
   }
+
+  Future<void> _showPowerSavingDialog(BuildContext context, WidgetRef ref) =>
+      showDialog<void>(
+        context: context,
+        builder: (dialogContext) => Consumer(
+          builder: (context, ref, _) {
+            final preferences = ref.watch(appPreferencesProvider);
+            final changed =
+                preferences.powerSavingAudio !=
+                ref.read(powerSavingAudioInUseProvider);
+            return AlertDialog(
+              title: Text(context.l10n.powerSavingAudio),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(context.l10n.powerSavingAudioBody),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: preferences.powerSavingAudio,
+                    title: Text(context.l10n.powerSavingAudio),
+                    onChanged: preferences.setPowerSavingAudio,
+                  ),
+                  if (changed)
+                    Text(
+                      context.l10n.powerSavingAudioRestart,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: Text(MaterialLocalizations.of(context).okButtonLabel),
+                ),
+              ],
+            );
+          },
+        ),
+      );
 
   Future<void> _showThemeDialog(BuildContext context, WidgetRef ref) async {
     final preferences = ref.read(appPreferencesProvider);

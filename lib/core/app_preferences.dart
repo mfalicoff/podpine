@@ -10,15 +10,39 @@ class AppPreferences extends ChangeNotifier {
   }
 
   static const _themeModeKey = 'appearance.theme_mode';
+  static const _powerSavingAudioKey = 'playback.power_saving_audio';
+
+  /// Read once at launch: the audio player is built with it.
+  static Future<bool> readPowerSavingAudio() async {
+    try {
+      return (await SharedPreferences.getInstance()).getBool(
+            _powerSavingAudioKey,
+          ) ??
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
 
   final Future<SharedPreferences> _preferences;
   ThemeMode _themeMode = ThemeMode.system;
 
   ThemeMode get themeMode => _themeMode;
 
+  bool _powerSavingAudio = true;
+
+  /// Whether Android may hand playback to the audio chip (audio offload).
+  /// A change applies at the next launch.
+  bool get powerSavingAudio => _powerSavingAudio;
+
   Future<void> _load() async {
     try {
       final preferences = await _preferences;
+      final powerSaving = preferences.getBool(_powerSavingAudioKey) ?? true;
+      if (powerSaving != _powerSavingAudio) {
+        _powerSavingAudio = powerSaving;
+        notifyListeners();
+      }
       final stored = preferences.getString(_themeModeKey);
       final mode = ThemeMode.values.where((value) => value.name == stored);
       if (mode.isNotEmpty && mode.first != _themeMode) {
@@ -38,6 +62,17 @@ class AppPreferences extends ChangeNotifier {
       await (await _preferences).setString(_themeModeKey, value.name);
     } catch (_) {
       // The in-memory choice still applies for this session.
+    }
+  }
+
+  Future<void> setPowerSavingAudio(bool value) async {
+    if (_powerSavingAudio == value) return;
+    _powerSavingAudio = value;
+    notifyListeners();
+    try {
+      await (await _preferences).setBool(_powerSavingAudioKey, value);
+    } catch (_) {
+      // Not saved; the next launch keeps the old choice.
     }
   }
 

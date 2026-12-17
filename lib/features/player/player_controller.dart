@@ -6,8 +6,10 @@ import 'package:flutter/widgets.dart';
 
 import '../../core/database/app_database.dart';
 import '../../core/l10n.dart';
+import 'audio_level_scanner.dart';
 import 'playback_options.dart';
 import 'podpine_audio_handler.dart';
+import 'silence_map.dart';
 
 /// UI-facing playback state. The platform-capable [AudioHandler] owns audio;
 /// this controller maps its streams and commands onto Podpine's episode model.
@@ -21,6 +23,9 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     this.recordSeek,
     this.moveToFrontOfQueue,
     this.recordProgress,
+    this.powerSavingAudio = false,
+    this.levelScanner = const DeviceAudioLevelScanner(),
+    this.silenceDetector = const SilenceDetector(),
   }) : _loadChapters = chapterLoader {
     WidgetsBinding.instance.addObserver(this);
     final lifecycle = WidgetsBinding.instance.lifecycleState;
@@ -56,6 +61,24 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
   StreamSubscription<PlaybackState>? _playbackSubscription;
   StreamSubscription<MediaItem?>? _mediaItemSubscription;
   StreamSubscription<dynamic>? _customEventSubscription;
+
+  /// Whether the player was built with power-saving audio (Android
+  /// offload), which stops its own silence detector on offloaded audio.
+  final bool powerSavingAudio;
+  final AudioLevelScanner levelScanner;
+  final SilenceDetector silenceDetector;
+
+  /// How the handler last said it skips silences in the current item.
+  String _silenceMode = SilenceMode.off;
+  String? _silenceError;
+
+  /// Episodes whose silence map the handler has.
+  final Set<int> _silenceMapsSent = <int>{};
+  final Set<int> _silenceScanning = <int>{};
+  final Set<int> _silenceScanFailed = <int>{};
+
+  /// Scans run one at a time.
+  Future<void> _scanChain = Future<void>.value();
   Timer? _timer;
   Duration? _tickEvery;
   bool _foreground = true;
@@ -652,8 +675,16 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     final hasNewCompletedSource = completedPaths.entries.any(
       (entry) => _completedDownloadPaths[entry.key] != entry.value,
     );
+    for (final entry in _completedDownloadPaths.entries) {
+      if (completedPaths[entry.key] != entry.value) {
+        // Removed or replaced: its silence map, if any, is for another file.
+        _silenceMapsSent.remove(entry.key);
+        _silenceScanFailed.remove(entry.key);
+      }
+    }
     _completedDownloadPaths = completedPaths;
     if (!hasNewCompletedSource) return;
+    unawaited(_prepareSilenceMaps());
 
     _refreshPlaybackSourcesWhenReady();
   }
@@ -706,6 +737,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
       await _handler.updateQueue(queue);
       _playbackQueueIds = ids;
       _playbackQueueAudioUrls = audioUrls;
+      unawaited(_prepareSilenceMaps());
     } catch (_) {
       // Playback continues on its existing queue. A later database emission
       // retries the update without replacing the active episode in the UI.
@@ -768,7 +800,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
       return;
     }
     if (type == skipSilenceDiagnosticEvent) {
-      _updateSkipSilenceDiagnostics(event);
+      _onSilenceReport(event);
       notifyListeners();
     }
   }
@@ -831,35 +863,129 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> _applySkipSilence() async {
     if (_demoPlayback) {
-      skipSilenceDiagnostics = skipSilence == SkipSilenceStrength.off
-          ? appStrings.silenceSkippingOff
-          : appStrings.silenceSkippingDemo(skipSilence.label);
+      _refreshSilenceDiagnostics();
       return;
     }
     final result = await _handler.customAction(
       setSkipSilenceAction,
       <String, dynamic>{'strength': skipSilence.name},
     );
-    if (result is Map) _updateSkipSilenceDiagnostics(result);
+    if (result is Map) _onSilenceReport(result);
+    unawaited(_prepareSilenceMaps());
   }
 
-  void _updateSkipSilenceDiagnostics(Map event) {
-    if (event['supported'] == false && skipSilence != SkipSilenceStrength.off) {
-      skipSilenceDiagnostics = appStrings.silenceSkippingUnsupported(
-        skipSilence.label,
-      );
-    } else if (event['error'] != null) {
-      skipSilenceDiagnostics = appStrings.silenceSkippingFailed(
-        '${event['error']}',
-      );
-    } else if (skipSilence == SkipSilenceStrength.off) {
-      skipSilenceDiagnostics = appStrings.silenceSkippingOff;
-    } else {
-      skipSilenceDiagnostics = appStrings.silenceSkippingActive(
-        skipSilence.label,
-      );
+  void _onSilenceReport(Map event) {
+    _silenceMode = '${event['mode'] ?? SilenceMode.off}';
+    final error = event['error'];
+    _silenceError = error == null ? null : '$error';
+    _refreshSilenceDiagnostics();
+  }
+
+  void _refreshSilenceDiagnostics() {
+    skipSilenceDiagnostics = _silenceDiagnostics();
+  }
+
+  String _silenceDiagnostics() {
+    if (skipSilence == SkipSilenceStrength.off) {
+      return appStrings.silenceSkippingOff;
+    }
+    if (_demoPlayback) return appStrings.silenceSkippingDemo;
+    final error = _silenceError;
+    if (error != null) return appStrings.silenceSkippingFailed(error);
+    if (_silenceMode == SilenceMode.map) {
+      return appStrings.silenceSkippingDownloaded;
+    }
+    final id = current?.id;
+    if (id != null && _completedDownloadPaths.containsKey(id)) {
+      if (_silenceScanFailed.contains(id)) {
+        // Android falls back to the player's own detector.
+        if (_silenceMode != SilenceMode.native) {
+          return appStrings.silenceSkippingScanFailed;
+        }
+      } else {
+        return appStrings.silenceSkippingScanning;
+      }
+    }
+    if (_silenceMode == SilenceMode.native) {
+      return powerSavingAudio
+          ? appStrings.silenceSkippingStreamingPowerSaving
+          : appStrings.silenceSkippingStreaming;
+    }
+    return appStrings.silenceSkippingNeedsDownload;
+  }
+
+  /// Makes sure the handler has silence maps for the current and the next
+  /// episode when they are downloaded, scanning files that have none yet.
+  /// Each file is scanned once; the map is kept on its download job.
+  Future<void> _prepareSilenceMaps() async {
+    final active = current;
+    if (_disposed ||
+        _demoPlayback ||
+        active == null ||
+        skipSilence == SkipSilenceStrength.off) {
+      return;
+    }
+    final ids = <int>[active.id];
+    final index = _playbackQueueIds.indexOf(active.id);
+    if (index >= 0 && index + 1 < _playbackQueueIds.length) {
+      ids.add(_playbackQueueIds[index + 1]);
+    }
+    for (final id in ids) {
+      final path = _completedDownloadPaths[id];
+      if (path == null ||
+          _silenceMapsSent.contains(id) ||
+          _silenceScanning.contains(id) ||
+          _silenceScanFailed.contains(id)) {
+        continue;
+      }
+      _silenceScanning.add(id);
+      _scanChain = _scanChain
+          .then((_) => _loadOrScanSilences(id, path))
+          .catchError((Object _) {});
+    }
+    _refreshSilenceDiagnostics();
+    notifyListeners();
+    await _scanChain;
+  }
+
+  Future<void> _loadOrScanSilences(int episodeId, String path) async {
+    try {
+      var map = SilenceMap.decode(await database.silenceMapFor(episodeId));
+      if (map == null) {
+        final levels = await levelScanner.scanLevels(path);
+        map = levels == null
+            ? const SilenceMap.failed()
+            : silenceDetector.detect(levels);
+        // Removed or replaced while it was being scanned.
+        if (_disposed || _completedDownloadPaths[episodeId] != path) return;
+        await database.setSilenceMap(episodeId, map.encode());
+        _playbackTrace(
+          'silenceScan id=$episodeId failed=${map.failed} '
+          'ranges=${map.ranges.length} skipsMs=${map.skippedMs}',
+        );
+      }
+      if (map.failed) {
+        _silenceScanFailed.add(episodeId);
+        return;
+      }
+      if (_disposed) return;
+      await _handler.customAction(setSilenceMapAction, <String, dynamic>{
+        'episodeId': episodeId,
+        'ranges': map.toFlatList(),
+      });
+      _silenceMapsSent.add(episodeId);
+    } finally {
+      _silenceScanning.remove(episodeId);
+      if (!_disposed) {
+        _refreshSilenceDiagnostics();
+        notifyListeners();
+      }
     }
   }
+
+  /// Waits for silence scans started so far, for tests.
+  @visibleForTesting
+  Future<void> get silenceScansSettled => _scanChain;
 
   Future<void> _savePodcastOverride(
     int podcastId,

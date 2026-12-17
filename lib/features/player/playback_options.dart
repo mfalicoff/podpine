@@ -2,23 +2,22 @@ import 'dart:convert';
 
 import '../../core/l10n.dart';
 
+/// Whether silences are skipped. Earlier versions stored a strength
+/// (conservative, moderate, aggressive) that never changed what the player
+/// did; any of them now reads as [enabled].
 enum SkipSilenceStrength {
   off,
-  conservative,
-  moderate,
-  aggressive;
+  enabled;
 
   String get label => switch (this) {
     off => appStrings.silenceOff,
-    conservative => appStrings.silenceConservative,
-    moderate => appStrings.silenceModerate,
-    aggressive => appStrings.silenceAggressive,
+    enabled => appStrings.silenceOn,
   };
 
-  static SkipSilenceStrength parse(String? value) => values.firstWhere(
-    (strength) => strength.name == value,
-    orElse: () => off,
-  );
+  static SkipSilenceStrength parse(String? value) => switch (value) {
+    'enabled' || 'conservative' || 'moderate' || 'aggressive' => enabled,
+    _ => off,
+  };
 }
 
 class PlaybackPreferences {

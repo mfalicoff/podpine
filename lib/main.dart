@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 import 'app.dart';
+import 'core/app_preferences.dart';
 import 'core/diagnostics/diagnostics.dart';
 import 'core/sync/background_sync.dart';
 import 'features/player/podpine_audio_handler.dart';
@@ -27,10 +28,16 @@ Future<void> main() async {
 Future<void> _runPodpine() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeBackgroundSync();
-  final audioHandler = await initializeAudioService();
+  final powerSavingAudio = await AppPreferences.readPowerSavingAudio();
+  final audioHandler = await initializeAudioService(
+    powerSavingAudio: powerSavingAudio,
+  );
   runApp(
     ProviderScope(
-      overrides: [audioHandlerProvider.overrideWithValue(audioHandler)],
+      overrides: [
+        audioHandlerProvider.overrideWithValue(audioHandler),
+        powerSavingAudioInUseProvider.overrideWithValue(powerSavingAudio),
+      ],
       child: const PodpineApp(),
     ),
   );

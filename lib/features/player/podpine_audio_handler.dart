@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../../core/database/app_database.dart';
+import 'silence_map.dart';
 
 const episodeIdExtra = 'episodeId';
 const audioUrlExtra = 'audioUrl';
@@ -18,6 +19,26 @@ const sleepTimerExpiredEvent = 'sleepTimerExpired';
 const skipSilenceDiagnosticEvent = 'skipSilenceDiagnostic';
 const setSkipSilenceAction = 'setSkipSilence';
 const setSleepTimerAction = 'setSleepTimer';
+
+/// Hands the audio handler the silences of a downloaded episode:
+/// `{episodeId: int, ranges: [start, end, ...]}` in milliseconds.
+const setSilenceMapAction = 'setSilenceMap';
+
+/// How silences are being skipped in the current item, reported in
+/// [skipSilenceDiagnosticEvent] events as `mode`.
+abstract final class SilenceMode {
+  static const off = 'off';
+
+  /// Jumping over the silences found when the download was scanned.
+  static const map = 'map';
+
+  /// The player's own detector, which works on the decoded audio as it
+  /// plays (Android only).
+  static const native = 'native';
+
+  /// Not available for this item (a stream on iOS).
+  static const unavailable = 'unavailable';
+}
 
 MediaItem mediaItemForEpisode(EpisodeRecord episode, {String? localPath}) {
   final artwork = Uri.tryParse(episode.artworkUrl.trim());
@@ -47,8 +68,12 @@ int? episodeIdForMediaItem(MediaItem item) {
   return value is int ? value : int.tryParse('$value');
 }
 
-Future<PodpineAudioHandler> initializeAudioService() => AudioService.init(
-  builder: PodpineAudioHandler.new,
+/// [powerSavingAudio] lets Android hand decoding to the audio chip when it
+/// can; it is fixed for the life of the player.
+Future<PodpineAudioHandler> initializeAudioService({
+  bool powerSavingAudio = false,
+}) => AudioService.init(
+  builder: () => PodpineAudioHandler(powerSavingAudio: powerSavingAudio),
   config: AudioServiceConfig(
     androidNotificationChannelId: 'app.podpine.podpine.playback',
     androidNotificationChannelName: appStrings.playbackChannelName,
@@ -68,7 +93,32 @@ Future<PodpineAudioHandler> initializeAudioService() => AudioService.init(
 /// system through [audio_service]. UI code talks to this handler rather than
 /// creating a second foreground-only player.
 class PodpineAudioHandler extends BaseAudioHandler with SeekHandler {
-  PodpineAudioHandler() {
+  PodpineAudioHandler({bool powerSavingAudio = false})
+    : _player = AudioPlayer(
+        // ExoPlayer's default keeps only 50 s buffered and tops it up in
+        // small pieces, so the radio never rests while streaming. Filling up
+        // to 10 minutes, and refilling only once it drops under 3, lets it
+        // sleep for minutes at a time. ExoPlayer's byte cap (about 13 MB for
+        // audio) still bounds memory for high-bitrate feeds.
+        audioLoadConfiguration: const AudioLoadConfiguration(
+          androidLoadControl: AndroidLoadControl(
+            minBufferDuration: Duration(minutes: 3),
+            maxBufferDuration: Duration(minutes: 10),
+          ),
+        ),
+        // Offload sends the compressed audio to the phone's audio chip, so
+        // the processor can sleep with the screen off. ExoPlayer uses it only
+        // when the device supports the format, and here only when it can
+        // also change speed while offloaded. The player's own silence
+        // detector cannot run on offloaded audio; downloads skip silences
+        // from their scan instead, which works either way.
+        androidAudioOffloadPreferences: powerSavingAudio
+            ? const AndroidAudioOffloadPreferences(
+                audioOffloadMode: AndroidAudioOffloadMode.enabled,
+                isSpeedChangeSupportRequired: true,
+              )
+            : null,
+      ) {
     _ready = _configureAudioSession();
     _eventSubscription = _player.playbackEventStream.listen(
       _onPlaybackEvent,
@@ -87,21 +137,16 @@ class PodpineAudioHandler extends BaseAudioHandler with SeekHandler {
       _onPositionDiscontinuity,
     );
     _errorSubscription = _player.errorStream.listen(_onPlayerError);
+    _itemSubscription = mediaItem.listen((_) => unawaited(_applySilenceMode()));
+    _playingSubscription = _player.playingStream.listen(
+      (_) => _scheduleSilenceSkip(),
+    );
+    _speedSubscription = _player.speedStream.listen(
+      (_) => _scheduleSilenceSkip(),
+    );
   }
 
-  // ExoPlayer's default keeps only 50 s buffered and tops it up in small
-  // pieces, so the radio never rests while streaming. Filling up to 10
-  // minutes, and refilling only once it drops under 3, lets it sleep for
-  // minutes at a time. ExoPlayer's byte cap (about 13 MB for audio) still
-  // bounds memory for high-bitrate feeds.
-  final AudioPlayer _player = AudioPlayer(
-    audioLoadConfiguration: const AudioLoadConfiguration(
-      androidLoadControl: AndroidLoadControl(
-        minBufferDuration: Duration(minutes: 3),
-        maxBufferDuration: Duration(minutes: 10),
-      ),
-    ),
-  );
+  final AudioPlayer _player;
   late final Future<void> _ready;
   StreamSubscription<PlaybackEvent>? _eventSubscription;
   StreamSubscription<int?>? _indexSubscription;
@@ -113,6 +158,26 @@ class PodpineAudioHandler extends BaseAudioHandler with SeekHandler {
   int _queueGeneration = 0;
   Timer? _sleepTimer;
   bool _sleepAtEpisodeEnd = false;
+
+  StreamSubscription<MediaItem?>? _itemSubscription;
+  StreamSubscription<bool>? _playingSubscription;
+  StreamSubscription<double>? _speedSubscription;
+  bool _skipSilence = false;
+
+  /// What the player's own detector was last set to.
+  bool? _nativeSkipSilence;
+  Object? _nativeSkipSilenceError;
+  final Map<int, List<SilenceRange>> _silenceMaps = <int, List<SilenceRange>>{};
+
+  /// The current item's silences, while they are being skipped.
+  List<SilenceRange>? _activeSilences;
+  Timer? _silenceTimer;
+  SilenceRange? _lastSkipped;
+  DateTime _lastSkippedAt = DateTime.fromMillisecondsSinceEpoch(0);
+  Map<String, dynamic>? _lastSilenceReport;
+
+  static bool get _nativeSilenceSupported =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   static const systemActions = <MediaAction>{
     MediaAction.seek,
@@ -390,28 +455,14 @@ class PodpineAudioHandler extends BaseAudioHandler with SeekHandler {
   ]) async {
     switch (name) {
       case setSkipSilenceAction:
-        final strength = '${extras?['strength'] ?? 'off'}';
-        final enabled = strength != 'off';
-        Object? failure;
-        try {
-          await _player.setSkipSilenceEnabled(enabled);
-        } catch (error) {
-          failure = error;
-        }
-        final supported =
-            !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-        final diagnostics = <String, dynamic>{
-          'strength': strength,
-          'enabled': enabled && failure == null,
-          'supported': supported,
-          'nativeMode': supported ? 'androidSilenceSkipping' : 'unavailable',
-          if (failure != null) 'error': '$failure',
-        };
-        customEvent.add(<String, dynamic>{
-          playbackEventType: skipSilenceDiagnosticEvent,
-          ...diagnostics,
-        });
-        return diagnostics;
+        _skipSilence = '${extras?['strength'] ?? 'off'}' != 'off';
+        return _applySilenceMode();
+      case setSilenceMapAction:
+        final episodeId = extras?['episodeId'];
+        final ranges = extras?['ranges'];
+        if (episodeId is! int || ranges is! List) return null;
+        _silenceMaps[episodeId] = SilenceMap.fromFlatList(ranges);
+        return _applySilenceMode();
       case setSleepTimerAction:
         _sleepTimer?.cancel();
         _sleepTimer = null;
@@ -486,6 +537,113 @@ class PodpineAudioHandler extends BaseAudioHandler with SeekHandler {
       _emitCompletion(event.currentIndex);
     }
     _broadcastState(event);
+    _scheduleSilenceSkip();
+  }
+
+  /// Picks how silences are skipped in the current item, sets the player's
+  /// detector to match, and reports the choice.
+  Future<Map<String, dynamic>> _applySilenceMode() async {
+    final item = mediaItem.value;
+    final episodeId = item == null ? null : episodeIdForMediaItem(item);
+    final silences = episodeId == null ? null : _silenceMaps[episodeId];
+    final mode = silenceModeFor(
+      enabled: _skipSilence,
+      local: item != null && isLocalItem(item),
+      hasMap: silences != null,
+      nativeSupported: _nativeSilenceSupported,
+    );
+    _activeSilences = mode == SilenceMode.map ? silences : null;
+    final wantNative = mode == SilenceMode.native;
+    if (_nativeSkipSilence != wantNative) {
+      try {
+        await _player.setSkipSilenceEnabled(wantNative);
+        _nativeSkipSilence = wantNative;
+        _nativeSkipSilenceError = null;
+      } catch (error) {
+        _nativeSkipSilenceError = error;
+      }
+    }
+    _scheduleSilenceSkip();
+    final report = <String, dynamic>{
+      playbackEventType: skipSilenceDiagnosticEvent,
+      'mode': mode,
+      episodeIdExtra: episodeId,
+      if (wantNative && _nativeSkipSilenceError != null)
+        'error': '$_nativeSkipSilenceError',
+    };
+    if (!mapEquals(report, _lastSilenceReport)) {
+      _lastSilenceReport = report;
+      customEvent.add(report);
+    }
+    return report;
+  }
+
+  @visibleForTesting
+  static String silenceModeFor({
+    required bool enabled,
+    required bool local,
+    required bool hasMap,
+    required bool nativeSupported,
+  }) {
+    if (!enabled) return SilenceMode.off;
+    if (local && hasMap) return SilenceMode.map;
+    // A stream, or a download not scanned yet.
+    return nativeSupported ? SilenceMode.native : SilenceMode.unavailable;
+  }
+
+  static bool isLocalItem(MediaItem item) =>
+      '${item.extras?[audioUrlExtra] ?? ''}'.startsWith('file:');
+
+  /// The first silence that has not ended by [positionMs], or null.
+  @visibleForTesting
+  static SilenceRange? nextSilence(List<SilenceRange> ranges, int positionMs) {
+    var low = 0;
+    var high = ranges.length;
+    while (low < high) {
+      final middle = (low + high) >> 1;
+      // Within the last 50 ms of a silence there is nothing left to skip.
+      if (ranges[middle].endMs <= positionMs + 50) {
+        low = middle + 1;
+      } else {
+        high = middle;
+      }
+    }
+    return low < ranges.length ? ranges[low] : null;
+  }
+
+  /// Sleeps until the next silence starts, then jumps over it. One timer
+  /// per silence: nothing polls the position.
+  void _scheduleSilenceSkip() {
+    _silenceTimer?.cancel();
+    _silenceTimer = null;
+    final ranges = _activeSilences;
+    if (ranges == null ||
+        ranges.isEmpty ||
+        !_player.playing ||
+        _player.processingState != ProcessingState.ready) {
+      return;
+    }
+    final positionMs = _player.position.inMilliseconds;
+    final next = nextSilence(ranges, positionMs);
+    if (next == null) return;
+    // Timers and the reported position can be a few milliseconds off.
+    if (next.startMs <= positionMs + 40) {
+      final now = DateTime.now();
+      // A seek that did not move the player must not be retried in a loop.
+      if (next == _lastSkipped &&
+          now.difference(_lastSkippedAt) < const Duration(seconds: 1)) {
+        return;
+      }
+      _lastSkipped = next;
+      _lastSkippedAt = now;
+      unawaited(_player.seek(Duration(milliseconds: next.endMs)));
+      return;
+    }
+    final speed = _player.speed > 0 ? _player.speed : 1.0;
+    _silenceTimer = Timer(
+      Duration(milliseconds: ((next.startMs - positionMs) / speed).round()),
+      _scheduleSilenceSkip,
+    );
   }
 
   /// Whether [position] is at the end of media lasting [duration]. Unknown
@@ -597,6 +755,10 @@ class PodpineAudioHandler extends BaseAudioHandler with SeekHandler {
 
   Future<void> disposeHandler() async {
     _sleepTimer?.cancel();
+    _silenceTimer?.cancel();
+    await _itemSubscription?.cancel();
+    await _playingSubscription?.cancel();
+    await _speedSubscription?.cancel();
     await _eventSubscription?.cancel();
     await _indexSubscription?.cancel();
     await _durationSubscription?.cancel();

@@ -102,5 +102,9 @@ void main() {
       expect(SkipSilenceStrength.parse(value.name), value);
     }
     expect(SkipSilenceStrength.parse('future-value'), SkipSilenceStrength.off);
+    // The old strengths never changed playback; they all mean on.
+    for (final legacy in ['conservative', 'moderate', 'aggressive']) {
+      expect(SkipSilenceStrength.parse(legacy), SkipSilenceStrength.enabled);
+    }
   });
 }

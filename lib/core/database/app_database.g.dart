@@ -2320,6 +2320,17 @@ class $DownloadJobRowsTable extends DownloadJobRows
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _silenceMapMeta = const VerificationMeta(
+    'silenceMap',
+  );
+  @override
+  late final GeneratedColumn<String> silenceMap = GeneratedColumn<String>(
+    'silence_map',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -2358,6 +2369,7 @@ class $DownloadJobRowsTable extends DownloadJobRows
     attempts,
     nextAttemptAt,
     playedAt,
+    silenceMap,
     createdAt,
     updatedAt,
   ];
@@ -2477,6 +2489,12 @@ class $DownloadJobRowsTable extends DownloadJobRows
         playedAt.isAcceptableOrUnknown(data['played_at']!, _playedAtMeta),
       );
     }
+    if (data.containsKey('silence_map')) {
+      context.handle(
+        _silenceMapMeta,
+        silenceMap.isAcceptableOrUnknown(data['silence_map']!, _silenceMapMeta),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -2558,6 +2576,10 @@ class $DownloadJobRowsTable extends DownloadJobRows
         DriftSqlType.dateTime,
         data['${effectivePrefix}played_at'],
       ),
+      silenceMap: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}silence_map'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -2591,6 +2613,10 @@ class DownloadJobRecord extends DataClass
   final int attempts;
   final DateTime? nextAttemptAt;
   final DateTime? playedAt;
+
+  /// Where the finished file is silent, from a one-time scan
+  /// (`SilenceMap.encode`); null until scanned.
+  final String? silenceMap;
   final DateTime createdAt;
   final DateTime updatedAt;
   const DownloadJobRecord({
@@ -2608,6 +2634,7 @@ class DownloadJobRecord extends DataClass
     required this.attempts,
     this.nextAttemptAt,
     this.playedAt,
+    this.silenceMap,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -2640,6 +2667,9 @@ class DownloadJobRecord extends DataClass
     if (!nullToAbsent || playedAt != null) {
       map['played_at'] = Variable<DateTime>(playedAt);
     }
+    if (!nullToAbsent || silenceMap != null) {
+      map['silence_map'] = Variable<String>(silenceMap);
+    }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
@@ -2671,6 +2701,9 @@ class DownloadJobRecord extends DataClass
       playedAt: playedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(playedAt),
+      silenceMap: silenceMap == null && nullToAbsent
+          ? const Value.absent()
+          : Value(silenceMap),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
     );
@@ -2696,6 +2729,7 @@ class DownloadJobRecord extends DataClass
       attempts: serializer.fromJson<int>(json['attempts']),
       nextAttemptAt: serializer.fromJson<DateTime?>(json['nextAttemptAt']),
       playedAt: serializer.fromJson<DateTime?>(json['playedAt']),
+      silenceMap: serializer.fromJson<String?>(json['silenceMap']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
@@ -2718,6 +2752,7 @@ class DownloadJobRecord extends DataClass
       'attempts': serializer.toJson<int>(attempts),
       'nextAttemptAt': serializer.toJson<DateTime?>(nextAttemptAt),
       'playedAt': serializer.toJson<DateTime?>(playedAt),
+      'silenceMap': serializer.toJson<String?>(silenceMap),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
@@ -2738,6 +2773,7 @@ class DownloadJobRecord extends DataClass
     int? attempts,
     Value<DateTime?> nextAttemptAt = const Value.absent(),
     Value<DateTime?> playedAt = const Value.absent(),
+    Value<String?> silenceMap = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
   }) => DownloadJobRecord(
@@ -2757,6 +2793,7 @@ class DownloadJobRecord extends DataClass
         ? nextAttemptAt.value
         : this.nextAttemptAt,
     playedAt: playedAt.present ? playedAt.value : this.playedAt,
+    silenceMap: silenceMap.present ? silenceMap.value : this.silenceMap,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -2786,6 +2823,9 @@ class DownloadJobRecord extends DataClass
           ? data.nextAttemptAt.value
           : this.nextAttemptAt,
       playedAt: data.playedAt.present ? data.playedAt.value : this.playedAt,
+      silenceMap: data.silenceMap.present
+          ? data.silenceMap.value
+          : this.silenceMap,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -2808,6 +2848,7 @@ class DownloadJobRecord extends DataClass
           ..write('attempts: $attempts, ')
           ..write('nextAttemptAt: $nextAttemptAt, ')
           ..write('playedAt: $playedAt, ')
+          ..write('silenceMap: $silenceMap, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -2830,6 +2871,7 @@ class DownloadJobRecord extends DataClass
     attempts,
     nextAttemptAt,
     playedAt,
+    silenceMap,
     createdAt,
     updatedAt,
   );
@@ -2851,6 +2893,7 @@ class DownloadJobRecord extends DataClass
           other.attempts == this.attempts &&
           other.nextAttemptAt == this.nextAttemptAt &&
           other.playedAt == this.playedAt &&
+          other.silenceMap == this.silenceMap &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
 }
@@ -2870,6 +2913,7 @@ class DownloadJobRowsCompanion extends UpdateCompanion<DownloadJobRecord> {
   final Value<int> attempts;
   final Value<DateTime?> nextAttemptAt;
   final Value<DateTime?> playedAt;
+  final Value<String?> silenceMap;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   const DownloadJobRowsCompanion({
@@ -2887,6 +2931,7 @@ class DownloadJobRowsCompanion extends UpdateCompanion<DownloadJobRecord> {
     this.attempts = const Value.absent(),
     this.nextAttemptAt = const Value.absent(),
     this.playedAt = const Value.absent(),
+    this.silenceMap = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
   });
@@ -2905,6 +2950,7 @@ class DownloadJobRowsCompanion extends UpdateCompanion<DownloadJobRecord> {
     this.attempts = const Value.absent(),
     this.nextAttemptAt = const Value.absent(),
     this.playedAt = const Value.absent(),
+    this.silenceMap = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
   }) : sourceUrl = Value(sourceUrl),
@@ -2928,6 +2974,7 @@ class DownloadJobRowsCompanion extends UpdateCompanion<DownloadJobRecord> {
     Expression<int>? attempts,
     Expression<DateTime>? nextAttemptAt,
     Expression<DateTime>? playedAt,
+    Expression<String>? silenceMap,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
   }) {
@@ -2946,6 +2993,7 @@ class DownloadJobRowsCompanion extends UpdateCompanion<DownloadJobRecord> {
       if (attempts != null) 'attempts': attempts,
       if (nextAttemptAt != null) 'next_attempt_at': nextAttemptAt,
       if (playedAt != null) 'played_at': playedAt,
+      if (silenceMap != null) 'silence_map': silenceMap,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
     });
@@ -2966,6 +3014,7 @@ class DownloadJobRowsCompanion extends UpdateCompanion<DownloadJobRecord> {
     Value<int>? attempts,
     Value<DateTime?>? nextAttemptAt,
     Value<DateTime?>? playedAt,
+    Value<String?>? silenceMap,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
   }) {
@@ -2984,6 +3033,7 @@ class DownloadJobRowsCompanion extends UpdateCompanion<DownloadJobRecord> {
       attempts: attempts ?? this.attempts,
       nextAttemptAt: nextAttemptAt ?? this.nextAttemptAt,
       playedAt: playedAt ?? this.playedAt,
+      silenceMap: silenceMap ?? this.silenceMap,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -3034,6 +3084,9 @@ class DownloadJobRowsCompanion extends UpdateCompanion<DownloadJobRecord> {
     if (playedAt.present) {
       map['played_at'] = Variable<DateTime>(playedAt.value);
     }
+    if (silenceMap.present) {
+      map['silence_map'] = Variable<String>(silenceMap.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -3060,6 +3113,7 @@ class DownloadJobRowsCompanion extends UpdateCompanion<DownloadJobRecord> {
           ..write('attempts: $attempts, ')
           ..write('nextAttemptAt: $nextAttemptAt, ')
           ..write('playedAt: $playedAt, ')
+          ..write('silenceMap: $silenceMap, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -9745,6 +9799,7 @@ typedef $$DownloadJobRowsTableCreateCompanionBuilder =
       Value<int> attempts,
       Value<DateTime?> nextAttemptAt,
       Value<DateTime?> playedAt,
+      Value<String?> silenceMap,
       required DateTime createdAt,
       required DateTime updatedAt,
     });
@@ -9764,6 +9819,7 @@ typedef $$DownloadJobRowsTableUpdateCompanionBuilder =
       Value<int> attempts,
       Value<DateTime?> nextAttemptAt,
       Value<DateTime?> playedAt,
+      Value<String?> silenceMap,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
     });
@@ -9870,6 +9926,11 @@ class $$DownloadJobRowsTableFilterComposer
 
   ColumnFilters<DateTime> get playedAt => $composableBuilder(
     column: $table.playedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get silenceMap => $composableBuilder(
+    column: $table.silenceMap,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9981,6 +10042,11 @@ class $$DownloadJobRowsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get silenceMap => $composableBuilder(
+    column: $table.silenceMap,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -10073,6 +10139,11 @@ class $$DownloadJobRowsTableAnnotationComposer
   GeneratedColumn<DateTime> get playedAt =>
       $composableBuilder(column: $table.playedAt, builder: (column) => column);
 
+  GeneratedColumn<String> get silenceMap => $composableBuilder(
+    column: $table.silenceMap,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
@@ -10147,6 +10218,7 @@ class $$DownloadJobRowsTableTableManager
                 Value<int> attempts = const Value.absent(),
                 Value<DateTime?> nextAttemptAt = const Value.absent(),
                 Value<DateTime?> playedAt = const Value.absent(),
+                Value<String?> silenceMap = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
               }) => DownloadJobRowsCompanion(
@@ -10164,6 +10236,7 @@ class $$DownloadJobRowsTableTableManager
                 attempts: attempts,
                 nextAttemptAt: nextAttemptAt,
                 playedAt: playedAt,
+                silenceMap: silenceMap,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
               ),
@@ -10183,6 +10256,7 @@ class $$DownloadJobRowsTableTableManager
                 Value<int> attempts = const Value.absent(),
                 Value<DateTime?> nextAttemptAt = const Value.absent(),
                 Value<DateTime?> playedAt = const Value.absent(),
+                Value<String?> silenceMap = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
               }) => DownloadJobRowsCompanion.insert(
@@ -10200,6 +10274,7 @@ class $$DownloadJobRowsTableTableManager
                 attempts: attempts,
                 nextAttemptAt: nextAttemptAt,
                 playedAt: playedAt,
+                silenceMap: silenceMap,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
               ),

@@ -86,6 +86,10 @@ class DownloadJobRows extends Table {
   IntColumn get attempts => integer().withDefault(const Constant(0))();
   DateTimeColumn get nextAttemptAt => dateTime().nullable()();
   DateTimeColumn get playedAt => dateTime().nullable()();
+
+  /// Where the finished file is silent, from a one-time scan
+  /// (`SilenceMap.encode`); null until scanned.
+  TextColumn get silenceMap => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
 
@@ -290,7 +294,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -389,8 +393,18 @@ class AppDatabase extends _$AppDatabase {
           libraryPreferenceRows.sortOrder,
         );
       }
+      if (from < 13 &&
+          await _hasTable('download_job_rows') &&
+          !await _hasColumn('download_job_rows', 'silence_map')) {
+        await migrator.addColumn(downloadJobRows, downloadJobRows.silenceMap);
+      }
     },
   );
+
+  Future<bool> _hasTable(String table) async => (await customSelect(
+    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+    variables: [Variable.withString(table)],
+  ).get()).isNotEmpty;
 
   Future<bool> _hasColumn(String table, String column) async {
     final columns = await customSelect('PRAGMA table_info($table)').get();
@@ -583,6 +597,15 @@ class AppDatabase extends _$AppDatabase {
       (update(
         downloadJobRows,
       )..where((row) => row.episodeId.equals(episodeId))).write(job);
+
+  Future<String?> silenceMapFor(int episodeId) async =>
+      (await downloadJob(episodeId))?.silenceMap;
+
+  Future<void> setSilenceMap(int episodeId, String? encoded) =>
+      updateDownloadJob(
+        episodeId,
+        DownloadJobRowsCompanion(silenceMap: Value(encoded)),
+      );
 
   Future<void> deleteDownloadJob(int episodeId) => (delete(
     downloadJobRows,

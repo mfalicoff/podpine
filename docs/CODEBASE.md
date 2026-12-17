@@ -30,7 +30,7 @@ stays on screen; the full player is pushed on the root navigator.
 | --- | --- | --- |
 | Providers | `lib/providers.dart` | Every Riverpod provider. Screens watch Drift streams through these. |
 | `AppController` | `lib/app_controller.dart` | Session (connect, demo, update API key, disconnect), refresh, and optimistic mutations (played, position, queue, subscribe). Local first: the database is written, then the server, with the outbox as the fallback. Large (about 1,200 lines): candidate for splitting. |
-| `AppDatabase` | `lib/core/database/app_database.dart` | Drift schema (v12) and every query. `app_database.g.dart` is generated and committed. Every schema version needs a snapshot in `drift_schemas/` (`flutter pub run drift_dev schema dump lib/core/database/app_database.dart drift_schemas/`). The native connection is shared across isolates for background sync. |
+| `AppDatabase` | `lib/core/database/app_database.dart` | Drift schema (v13) and every query. `app_database.g.dart` is generated and committed. Every schema version needs a snapshot in `drift_schemas/` (`flutter pub run drift_dev schema dump lib/core/database/app_database.dart drift_schemas/`). The native connection is shared across isolates for background sync. |
 | Backend | `lib/core/backend/` | `PodcastBackend` contract and optional capabilities (`PlaybackEventBackend`, `BulkEpisodeBackend`, queue control, playlists), with `PinepodsBackend` as the HTTP implementation. See [Pinepods specifics](#pinepods-specifics). |
 | Sync | `lib/core/sync/` | `sync_engine` (outbox then pull), `queue_sync` and `playback_sync` (conflict rules), `background_sync` (WorkManager / BGTasks). See [Sync rules](#sync-rules). |
 | Downloads | `lib/core/downloads/` | `DownloadManager`, rules, file store (IO and web stubs). See [Downloads](#downloads). |
@@ -84,6 +84,17 @@ stays on screen; the full player is pushed on the root navigator.
   playing, and not at all otherwise.
 - Android buffers 3 to 10 minutes of a stream, so the radio rests between
   refills.
+- Power-saving audio (Android, on by default, `AppPreferences`) builds the
+  player with audio offload: the audio chip decodes while the processor
+  sleeps. It is read once at launch (`powerSavingAudioInUseProvider`).
+- Skip silence is on or off. Downloaded episodes are scanned once
+  (`AudioLevelScanner`, native, on the `app.podpine.podpine/audio`
+  channel) into a `SilenceMap` stored on the download job; the handler then
+  jumps over each silence with one timer per silence. This works on iOS and
+  alongside offload. Streams fall back to ExoPlayer's own detector on
+  Android, which cannot run on offloaded audio, and are not skipped on iOS.
+  The controller scans the current and next downloaded episode only.
+  Bump `SilenceMap.version` when `SilenceDetector` changes.
 - Download rules re-run only when an episode field they read changes, not
   on every position save. Transfer progress is written at most once a
   second.
