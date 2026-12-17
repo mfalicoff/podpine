@@ -197,8 +197,28 @@ class PodpineAudioHandler extends BaseAudioHandler with SeekHandler {
     await session.configure(const AudioSessionConfiguration.speech());
   }
 
+  /// Set while [updateQueue] changes the player's sources. The player's
+  /// index is then about a playlist part-way between the old queue and the
+  /// new one, so it cannot name an episode: removing an item ahead of the
+  /// playing one shifts the index onto another episode until the insert
+  /// that follows shifts it back. Published as a track change, that sent the
+  /// listener's controller to the other episode's position and then saved
+  /// the playing episode's position over it.
+  bool _updatingQueue = false;
+
   @override
   Future<void> updateQueue(List<MediaItem> queue) async {
+    _updatingQueue = true;
+    try {
+      await _updateQueue(queue);
+    } finally {
+      _updatingQueue = false;
+      // Whatever the player settled on, once, against the queue it now has.
+      _broadcastItem();
+    }
+  }
+
+  Future<void> _updateQueue(List<MediaItem> queue) async {
     final activeItem = mediaItem.value;
     final activePosition = _player.position;
     final wasPlaying = _player.playing;
@@ -516,10 +536,18 @@ class PodpineAudioHandler extends BaseAudioHandler with SeekHandler {
     if (mediaItem.value?.id == updated.id) mediaItem.add(updated);
   }
 
-  void _broadcastItem(int? index) {
+  /// Publishes the item the player is on now. The index an event carries
+  /// may be from part-way through a queue update and arrive after it, so
+  /// the player is asked again rather than trusted.
+  void _broadcastItem([int? _]) {
+    if (_updatingQueue) return;
+    final index = _player.currentIndex;
     final items = queue.value;
     if (index == null || index < 0 || index >= items.length) return;
-    mediaItem.add(items[index]);
+    final item = items[index];
+    // A repeat of the item already out is not a track change.
+    if (mediaItem.value?.id == item.id) return;
+    mediaItem.add(item);
   }
 
   /// Events from the player itself. Only a change into `completed`, at the
