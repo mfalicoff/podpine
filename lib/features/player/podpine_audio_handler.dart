@@ -197,25 +197,28 @@ class PodpineAudioHandler extends BaseAudioHandler with SeekHandler {
     await session.configure(const AudioSessionConfiguration.speech());
   }
 
-  /// Set while [updateQueue] changes the player's sources. The player's
-  /// index is then about a playlist part-way between the old queue and the
-  /// new one, so it cannot name an episode: removing an item ahead of the
+  /// Queue updates started and not yet finished. While any is, the
+  /// player's index is about a playlist part-way between the old queue and
+  /// the new one, so it cannot name an episode: removing an item ahead of the
   /// playing one shifts the index onto another episode until the insert
   /// that follows shifts it back. Published as a track change, that sent the
   /// listener's controller to the other episode's position and then saved
   /// the playing episode's position over it.
-  bool _updatingQueue = false;
+  int _queueUpdates = 0;
+
+  /// Queue updates run one at a time: two interleaved edits of the
+  /// player's sources leave it on the wrong item.
+  Future<void> _queueChain = Future<void>.value();
 
   @override
-  Future<void> updateQueue(List<MediaItem> queue) async {
-    _updatingQueue = true;
-    try {
-      await _updateQueue(queue);
-    } finally {
-      _updatingQueue = false;
+  Future<void> updateQueue(List<MediaItem> queue) {
+    _queueUpdates++;
+    final run = _queueChain.then((_) => _updateQueue(queue));
+    _queueChain = run.catchError((Object _) {});
+    return run.whenComplete(() {
       // Whatever the player settled on, once, against the queue it now has.
-      _broadcastItem();
-    }
+      if (--_queueUpdates == 0) _broadcastItem();
+    });
   }
 
   Future<void> _updateQueue(List<MediaItem> queue) async {
@@ -540,7 +543,7 @@ class PodpineAudioHandler extends BaseAudioHandler with SeekHandler {
   /// may be from part-way through a queue update and arrive after it, so
   /// the player is asked again rather than trusted.
   void _broadcastItem([int? _]) {
-    if (_updatingQueue) return;
+    if (_queueUpdates > 0) return;
     final index = _player.currentIndex;
     final items = queue.value;
     if (index == null || index < 0 || index >= items.length) return;
