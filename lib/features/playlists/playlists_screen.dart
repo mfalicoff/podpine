@@ -32,7 +32,9 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
 
   Future<void> _reload() async {
     final next = _load();
-    setState(() => _playlists = next);
+    setState(() {
+      _playlists = next;
+    });
     await next.catchError((_) => const <RemotePlaylist>[]);
   }
 
