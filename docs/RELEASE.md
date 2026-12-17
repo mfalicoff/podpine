@@ -148,6 +148,10 @@ flutter build ipa --release \
   --dart-define=PODPINE_ENVIRONMENT=production
 ```
 
+To build and upload to TestFlight from a Mac signed in to the team in Xcode,
+run `./scripts/upload_testflight.sh`. It uploads an internal-only build, which
+internal groups with automatic distribution receive without a review.
+
 Validate the archive and IPA in Xcode Organizer before upload. Store API keys,
 certificates, profiles, and their passwords only in the release secret store.
 
