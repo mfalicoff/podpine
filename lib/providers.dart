@@ -123,6 +123,11 @@ final playerControllerProvider = ChangeNotifierProvider<PlayerController>((
   final app = ref.read(appControllerProvider);
   int? activeEpisodeId() => controller.current?.id;
   app.activeEpisodeId = activeEpisodeId;
+  // Another device may have moved on to a different episode.
+  ref.listen(
+    appControllerProvider.select((app) => app.lastSyncedAt),
+    (_, _) => unawaited(controller.followLatestPlayback()),
+  );
   ref.listen(queueProvider, (_, queue) {
     queue.whenData(controller.syncQueue);
   }, fireImmediately: true);

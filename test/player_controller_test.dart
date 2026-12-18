@@ -591,6 +591,90 @@ void main() {
     expect(handler.playCalls, 1);
   });
 
+  group('following another device', () {
+    Future<(AppDatabase, _RecordingAudioHandler, PlayerController)>
+    playFirst() async {
+      final database = AppDatabase(NativeDatabase.memory());
+      final handler = _RecordingAudioHandler();
+      await database.into(database.podcastRows).insert(_podcast);
+      await database
+          .into(database.episodeRows)
+          .insert(_episode(1, title: 'Here').copyWith(durationSeconds: 3600));
+      await database
+          .into(database.episodeRows)
+          .insert(_episode(2, title: 'There').copyWith(durationSeconds: 3600));
+      final controller = PlayerController(
+        database,
+        handler,
+        (episode, position) => database.setPosition(
+          episode.id,
+          position,
+          playbackUpdatedAt: DateTime.utc(2026, 12, 1),
+        ),
+        (_, _) async {},
+      );
+      addTearDown(() {
+        controller.dispose();
+        return database.close();
+      });
+      await controller.playEpisode((await database.episodeById(1))!);
+      return (database, handler, controller);
+    }
+
+    Future<void> playedElsewhere(AppDatabase database) async {
+      await (database.update(database.episodeRows)
+            ..where((row) => row.id.equals(1)))
+          .write(const EpisodeRowsCompanion(completed: Value(true)));
+      await database.setPosition(
+        2,
+        const Duration(seconds: 600),
+        playbackUpdatedAt: DateTime.utc(2026, 12, 2),
+      );
+    }
+
+    test('a paused player moves to the episode played since', () async {
+      final (database, handler, controller) = await playFirst();
+      await controller.toggle(); // Pause.
+      await playedElsewhere(database);
+
+      await controller.followLatestPlayback();
+
+      expect(controller.current?.id, 2);
+      expect(controller.position, const Duration(seconds: 600));
+      expect(controller.isPlaying, isFalse);
+
+      final plays = handler.playCalls;
+      await controller.toggle();
+      expect(handler.receivedQueue.first.id, 'podpine:episode:2');
+      expect(handler.seeks.last, const Duration(seconds: 600));
+      expect(handler.playCalls, plays + 1);
+    });
+
+    test('playback in progress is left alone', () async {
+      final (database, _, controller) = await playFirst();
+      await playedElsewhere(database);
+
+      await controller.followLatestPlayback();
+
+      expect(controller.current?.id, 1);
+      expect(controller.isPlaying, isTrue);
+    });
+
+    test('an episode played here more recently stays', () async {
+      final (database, _, controller) = await playFirst();
+      await controller.toggle();
+      await database.setPosition(
+        2,
+        const Duration(seconds: 600),
+        playbackUpdatedAt: DateTime.utc(2026, 11, 30),
+      );
+
+      await controller.followLatestPlayback();
+
+      expect(controller.current?.id, 1);
+    });
+  });
+
   test('the position is saved on a timer, at any speed', () async {
     final database = AppDatabase(NativeDatabase.memory());
     final handler = _RecordingAudioHandler();

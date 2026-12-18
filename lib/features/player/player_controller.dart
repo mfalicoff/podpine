@@ -830,10 +830,62 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
       return;
     }
     if (episode == null || current != null) return;
+    _showPaused(episode);
+  }
+
+  /// After a sync: when another device has played a different episode more
+  /// recently than the one paused here (or finished this one), switches to
+  /// it, paused at that device's position, as the app would on reopening.
+  /// Playback in progress here is left alone.
+  Future<void> followLatestPlayback() async {
+    await _settingsReady;
+    bool busy() =>
+        _disposed || _demoPlayback || isPlaying || loading || _selectingEpisode;
+    if (busy()) return;
+    final active = current;
+    final EpisodeRecord? latest;
+    final EpisodeRecord? stored;
+    try {
+      latest = await database.lastPlayedEpisode();
+      stored = active == null ? null : await database.episodeById(active.id);
+    } catch (_) {
+      return;
+    }
+    if (latest == null || latest.id == active?.id) return;
+    if (busy() || current?.id != active?.id) return;
+    if (!supersedes(latest, stored)) return;
+    _playbackTrace('followLatest from=${active?.id} to=${latest.id}');
+    if (active != null && !_needsLoad) {
+      // The paused episode's position was saved when it paused. Stopping
+      // drops it from the lock screen, whose play button would resume it.
+      _playGeneration++;
+      _playbackQueueIds = const <int>[];
+      _playbackQueueAudioUrls = const <String>[];
+      try {
+        await _handler.stop();
+      } catch (_) {}
+    }
+    _showPaused(latest);
+  }
+
+  /// Whether [latest], played most recently, replaces [stored], the
+  /// episode in the player: it was finished, or played before [latest].
+  @visibleForTesting
+  static bool supersedes(EpisodeRecord latest, EpisodeRecord? stored) {
+    if (stored == null || stored.completed) return true;
+    final storedAt = stored.playbackUpdatedAt;
+    final latestAt = latest.playbackUpdatedAt;
+    if (storedAt == null) return true;
+    return latestAt != null && latestAt.isAfter(storedAt);
+  }
+
+  void _showPaused(EpisodeRecord episode) {
     current = episode;
     position = Duration(seconds: episode.positionSeconds);
     isPlaying = false;
     _needsLoad = true;
+    _mediaDuration = null;
+    _pendingResume = null;
     _lastPersistedSecond = episode.positionSeconds;
     _selectEffectiveSettings(episode.podcastId);
     unawaited(_hydrateChapters(episode));
